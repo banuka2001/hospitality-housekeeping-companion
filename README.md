@@ -356,3 +356,13 @@ APK with captions and omits credential entry. Approximate chapter starts:
 
 For the replay, compare the service totals before and after retry. The first
 503 comes **after** the commit. Both responses correspond to one status event.
+
+## Before sharing a source snapshot
+
+Run `bash scripts/check-repository.sh` from a Git checkout. It checks the
+staged file list against repository exclusions, verifies required setup
+files and checks staged whitespace. Also review the diff for sensitive
+content inside allowed files. For a clean source snapshot use
+`git archive --format=zip -o ../housekeeping-source.zip HEAD` from the
+repository root after committing the intended changes. The archive contains
+only files from that commit.
