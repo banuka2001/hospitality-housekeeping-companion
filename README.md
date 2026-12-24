@@ -153,3 +153,7 @@ A stale expectedVersion returns 409 with code STALE_VERSION. Refresh and review 
 Repeated delivery with the same actor, ID, room, target and expected version returns the original snapshot, including its original timestamp. Using that ID for another payload returns 409 ACTION_ID_REUSED. Inspect the H2 room_event table in the demo database after stopping the service. Use `SELECT room_id, status, result_version, COUNT(*) FROM room_event GROUP BY room_id, status, result_version` to count accepted staff steps. Resetting demo rooms also removes this evidence. Log out all clients before resetting.
 
 To simulate inspection, stop the backend after a room is Ready. From backend run `./mvnw spring-boot:run -Dspring-boot.run.arguments=--inspect-room=r3` once for the seeded Ready room. Log back in and verify room 208 is Inspected. This startup-only fixture advances the version without a staff action. Use a normal startup next time. A repeated inspection or an unknown ID fails startup.
+
+## Online cleaning walkthrough
+
+Rebuild Android with Expo Crypto installed. From the first demo account choose 204, tap Start cleaning and wait for Cleaning before tapping Mark ready. The next step requires inspection. While the response is outstanding, repeated taps are disabled. A rejected command retains the confirmed status for review. Refresh to check the latest assignment after a conflict. If a response is lost, Retry change uses the same identity on this screen. This Phase 3 flow keeps the retry in memory until the durable sync implementation.

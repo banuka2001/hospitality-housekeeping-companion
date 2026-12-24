@@ -69,7 +69,7 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
         ))}
         <Text style={common.body}>{statuses.indexOf(room.status) < 2 ? 'Next staff action · ' : ''}
           {actions[room.status]}</Text>
-        <Text style={common.body}>View only</Text>
+        {cached && <Text style={common.body}>View only</Text>}
       </>}
     </>
   );

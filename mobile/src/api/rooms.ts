@@ -33,3 +33,19 @@ export async function fetchRooms(session: Session, id?: string): Promise<Room[]>
   }
   return rooms;
 }
+
+export type StatusAction = {
+  actionId: string;
+  expectedVersion: number;
+  status: 'CLEANING' | 'READY';
+};
+
+export async function changeStatus(session: Session, id: string, action: StatusAction) {
+  const { data } = await api.patch<unknown>('/rooms/' + encodeURIComponent(id) + '/status',
+    action, authorization(session));
+  if (!isRoom(data) || data.id !== id || data.status !== action.status
+      || data.version !== action.expectedVersion + 1) {
+    throw new Error('Unconfirmed status response');
+  }
+  return data;
+}
