@@ -31,3 +31,17 @@ CREATE TABLE IF NOT EXISTS room_event (
     PRIMARY KEY (staff_id, action_id),
     UNIQUE (room_id, result_version)
 );
+
+CREATE TABLE IF NOT EXISTS issue (
+    issue_reference VARCHAR(40) PRIMARY KEY,
+    staff_id VARCHAR(32) NOT NULL REFERENCES staff(id),
+    room_id VARCHAR(32) NOT NULL REFERENCES room(id),
+    action_id VARCHAR(64) NOT NULL,
+    expected_version BIGINT NOT NULL,
+    category VARCHAR(32) NOT NULL,
+    notes VARCHAR(300) NOT NULL,
+    photo_type VARCHAR(16),
+    photo BLOB,
+    accepted_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    UNIQUE (staff_id, action_id)
+);

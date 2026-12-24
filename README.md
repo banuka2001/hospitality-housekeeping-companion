@@ -185,3 +185,12 @@ Android 35 debug verification used a fresh fixture and a real process restart.
 Room 309 kept its action ID across two attempts, then automatic retry drained the
 queue after reconnection. H2 contained one matching Cleaning event at version 1.
 A separate Room 201 conflict left only the competing request in H2.
+
+## Issue rules
+
+Maintenance, Electrical, Plumbing, Missing supplies and Other are the demo
+categories. Notes must contain 1–300 UTF-16 units after trimming. One optional
+synthetic JPEG or PNG may be up to 5 MiB and 16 million pixels. The server
+checks the decoded image and declared type. The fixture stores bytes in H2
+to keep one report, attachment and action receipt atomic. This is for small
+local demonstrations. Resetting rooms removes reports and attachments too.
