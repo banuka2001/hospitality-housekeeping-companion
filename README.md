@@ -94,6 +94,14 @@ In **My profile**, tap **Log out**. Cancel to stay signed in or confirm to hide 
 
 Try confirming logout while the service is unreachable. The phone clears its local session independently. If the revocation request cannot reach a running server, the server token can remain valid until expiry or a service restart. No room cache or pending work exists yet.
 
+## Planned room access rules
+
+The current API authenticates staff. Room and issue endpoints are still pending. Each operation will use the staff ID from Spring Security. A client-supplied staff ID cannot select another account.
+
+- List only rooms assigned to the signed-in staff member. Check the assignment again for details, status changes, issue reports and attachments, including retries.
+- Return 401 for invalid authentication. Give the same 404 for missing and unassigned rooms so another staff member cannot discover them by ID.
+- Scope cached rooms and pending work to the staff ID. Logout must clear private room details. A second user must never see or submit another person's pending work.
+
 ## Verify
 
 ```bash
