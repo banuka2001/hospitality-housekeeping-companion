@@ -338,3 +338,21 @@ The reference target is an Android 35 x86_64 emulator. A physical phone and
 TalkBack were not verified. AI assistance included implementation, tests,
 debugging, documentation and emulator operation. Independent candidate
 review remains part of the handover.
+
+## Recorded walkthrough
+
+The separate `Housekeeping-demo.mp4` runs 3 min 42 s. It uses the standalone
+APK with captions and omits credential entry. Approximate chapter starts:
+
+| Time | What to look for |
+| --- | --- |
+| 0:00 | Fern checks assignments and filters, then loses API access |
+| 0:21 | Room 204 retains its confirmed status while Cleaning and a photo report are saved |
+| 0:59 | Force-stop and reopen with both requests still queued |
+| 1:29 | Sage sees a separate list and an empty queue |
+| 1:46 | Fern resumes delivery after a lost confirmation, gets a reference and marks 204 ready |
+| 2:18 | A second client changes 201. Compare versions before discarding the stale request |
+| 3:02 | Deny camera access and send a text-only report |
+
+For the replay, compare the service totals before and after retry. The first
+503 comes **after** the commit. Both responses correspond to one status event.
