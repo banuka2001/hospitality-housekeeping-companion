@@ -27,6 +27,11 @@ export function open() {
         state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
         problem TEXT, UNIQUE(origin, staffId, actionId)
       );
+      CREATE TABLE IF NOT EXISTS receipts_v1 (
+        origin TEXT NOT NULL, staffId TEXT NOT NULL, roomId TEXT NOT NULL,
+        actionId TEXT NOT NULL, reference TEXT NOT NULL,
+        PRIMARY KEY (origin, staffId, actionId)
+      );
       CREATE INDEX IF NOT EXISTS delivery_order ON outbox_v1(origin, staffId, sequence);
     `);
     database = db;
@@ -89,5 +94,6 @@ export function clearRooms() {
   db.withTransactionSync(() => {
     db.runSync('DELETE FROM rooms_v1');
     db.runSync('DELETE FROM assignment_lists_v1');
+    db.runSync('DELETE FROM receipts_v1');
   });
 }

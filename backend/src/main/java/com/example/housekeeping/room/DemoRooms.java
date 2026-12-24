@@ -28,6 +28,7 @@ class DemoRooms implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (args.containsOption("reset-demo-rooms")) {
+            entities.createNativeQuery("delete from issue").executeUpdate();
             entities.createNativeQuery("delete from room_event").executeUpdate();
             entities.createQuery("delete from Assignment").executeUpdate();
             entities.createQuery("delete from Room").executeUpdate();

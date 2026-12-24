@@ -1,6 +1,9 @@
 package com.example.housekeeping.room;
 
 import java.util.List;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.example.housekeeping.auth.StaffIdentity;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +39,15 @@ class RoomController {
     RoomService.Snapshot change(@AuthenticationPrincipal StaffIdentity staff, @PathVariable String id,
                                 @RequestBody RoomService.Change change) {
         return rooms.change(staff.staffId(), id, change);
+    }
+
+    @PostMapping(value = "/issues", consumes = "multipart/form-data")
+    RoomService.Receipt report(@AuthenticationPrincipal StaffIdentity staff,
+            @RequestParam String actionId, @RequestParam String roomId, @RequestParam long expectedVersion,
+            @RequestParam Issue.Category category, @RequestParam String notes,
+            @RequestParam(required = false) MultipartFile photo) throws java.io.IOException {
+        return rooms.report(staff.staffId(), new Issue(actionId, roomId, expectedVersion, category, notes,
+                photo == null ? null : photo.getContentType(), photo == null ? null : photo.getBytes()));
     }
 
     @ExceptionHandler({RoomService.Conflict.class, org.springframework.dao.OptimisticLockingFailureException.class})

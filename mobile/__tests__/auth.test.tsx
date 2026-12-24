@@ -1,4 +1,6 @@
 import '../testing/sqlite';
+jest.mock('expo-image-picker', () => ({ requestCameraPermissionsAsync: async () => ({ granted: false }) }));
+import ReportScreen from '../src/app/report/[id]';
 import SyncScreen from '../src/app/synchronization';
 import QueueDetail from '../src/app/queue/[actionId]';
 
@@ -35,7 +37,7 @@ const cached = JSON.stringify({ origin: api.defaults.baseURL, session });
 const unauthorized = { isAxiosError: true, response: { status: 401 } };
 
 async function openApp(initialUrl = '/') {
-  await renderRouter({ _layout: RootLayout, index: LoginScreen, rooms: Rooms, 'room/[id]': Detail, profile: ProfileScreen, synchronization: SyncScreen, 'queue/[actionId]': QueueDetail }, { initialUrl });
+  await renderRouter({ _layout: RootLayout, index: LoginScreen, rooms: Rooms, 'room/[id]': Detail, 'report/[id]': ReportScreen, profile: ProfileScreen, synchronization: SyncScreen, 'queue/[actionId]': QueueDetail }, { initialUrl });
 }
 
 async function submit() {
@@ -284,4 +286,24 @@ test('reuses an uncertain request and applies only confirmed versions', async ()
   expect(await screen.findByText(/Room changed/)).toBeOnTheScreen();
   expect(screen.getByText(/Cleaning · Current/)).toBeOnTheScreen();
   expect(screen.queryByText('Mark ready')).toBeNull();
+});
+
+test('denied camera keeps notes and a text-only report gets a server receipt', async () => {
+  const other = { ...session, staff: { staffId: 'reporter', username: 'example' } };
+  const assigned = { ...room, id: 'r2' };
+  const reference = 'ISS-' + 'b'.repeat(36);
+  jest.spyOn(api, 'post').mockResolvedValueOnce({ data: other }).mockResolvedValueOnce({ data: { reference } });
+  jest.spyOn(api, 'get').mockResolvedValueOnce({ data: [assigned] }).mockResolvedValue({ data: assigned });
+  await openApp();
+  await submit();
+  await fireEvent.press(await screen.findByText('Room 204'));
+  await fireEvent.press(await screen.findByText('Report an issue'));
+  await fireEvent.press(await screen.findByText('Plumbing'));
+  await fireEvent.changeText(screen.getByLabelText('Notes'), 'Slow drain');
+  await fireEvent.press(screen.getByText('Take photo'));
+  expect(await screen.findByText(/Camera access denied/)).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('Slow drain')).toBeOnTheScreen();
+  expect(screen.queryByText(reference)).toBeNull();
+  await fireEvent.press(screen.getByText('Submit issue'));
+  expect(await screen.findByText(reference)).toBeOnTheScreen();
 });

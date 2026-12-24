@@ -185,3 +185,36 @@ Android 35 debug verification used a fresh fixture and a real process restart.
 Room 309 kept its action ID across two attempts, then automatic retry drained the
 queue after reconnection. H2 contained one matching Cleaning event at version 1.
 A separate Room 201 conflict left only the competing request in H2.
+
+## Issue rules
+
+Maintenance, Electrical, Plumbing, Missing supplies and Other are the demo
+categories. Notes must contain 1–300 UTF-16 units after trimming. One optional
+synthetic JPEG or PNG may be up to 5 MiB and 16 million pixels. The server
+checks the decoded image and declared type. The fixture stores bytes in H2
+to keep one report, attachment and action receipt atomic. This is for small
+local demonstrations. Resetting rooms removes reports and attachments too.
+
+POST `/issues` uses bearer authentication and multipart fields `roomId`,
+`actionId`, `expectedVersion`, `category` (uppercase, underscores for spaces),
+`notes` and optional `photo`. The response contains `reference`. A stale
+version blocks a new report with 409. Reports never advance the room. The
+issue row is also the event and receipt. An exact replay returns its original
+reference. Reusing an ID across action types or changing the report returns 409.
+
+### Try a report
+
+Open an assigned room, choose **Report an issue**, select a category and enter
+fictional notes. Choose a synthetic sample from the system picker or tap
+**Take photo** and deny the camera permission to continue with text alone.
+Cancel selection or remove a photo without clearing the form. A saved photo
+is copied to the app's private documents directory before enqueue. A missing
+or changed copy stops that item for review. Discard explicitly and make a
+new report instead of changing a sent payload. Completed or discarded files
+are removed, with another cleanup on sign-in. Confirmed references remain
+in Sync until logout. Read-only event checks after stopping the server:
+
+```sql
+SELECT room_id, expected_version, issue_reference, OCTET_LENGTH(photo) FROM issue;
+SELECT staff_id, action_id, COUNT(*) FROM issue GROUP BY staff_id, action_id;
+```

@@ -7,7 +7,7 @@ import { statuses, type Room } from '../api/rooms';
 import { common } from '../ui/StaffScreen';
 import { colors, font } from '../ui/theme';
 
-export const label = (value: string) => value[0] + value.slice(1).toLowerCase();
+export const label = (value: string) => value[0] + value.slice(1).toLowerCase().replaceAll('_', ' ');
 
 export function Navigation({ profile = false, sync = false }) {
   return (
@@ -65,7 +65,7 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
       <Text style={common.body}>{cached && 'Cached · '}Last confirmed update · {new Date(room.updatedAt).toLocaleString()}</Text>
       {changes.map(item => (
         <Text key={item.actionId} accessibilityLiveRegion="polite" style={styles.warning}>
-          {item.problem ?? (item.state === 'sending' ? 'Syncing…' : 'Saved locally · Pending sync')} · {label(item.payload.status)} requested
+          {item.problem ?? (item.state === 'sending' ? 'Syncing…' : 'Saved locally · Pending sync')} · {item.payload.type === 'issue' ? 'Issue report' : label(item.payload.status) + ' requested'}
         </Text>
       ))}
       {detail && <>
@@ -75,7 +75,7 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
             {label(status)}{status === room.status ? ' · Current' : ''}
           </Text>
         ))}
-        {!changes.length && <Text style={common.body}>{statuses.indexOf(room.status) < 2 ? 'Next staff action · ' : ''}
+        {!changes.some(item => item.payload.type === 'status') && <Text style={common.body}>{statuses.indexOf(room.status) < 2 ? 'Next staff action · ' : ''}
           {actions[room.status]}</Text>}
       </>}
     </>
