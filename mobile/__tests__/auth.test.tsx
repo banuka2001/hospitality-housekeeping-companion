@@ -1,4 +1,5 @@
 import '../testing/sqlite';
+import ReportScreen from '../src/app/report/[id]';
 import SyncScreen from '../src/app/synchronization';
 import QueueDetail from '../src/app/queue/[actionId]';
 
@@ -35,7 +36,7 @@ const cached = JSON.stringify({ origin: api.defaults.baseURL, session });
 const unauthorized = { isAxiosError: true, response: { status: 401 } };
 
 async function openApp(initialUrl = '/') {
-  await renderRouter({ _layout: RootLayout, index: LoginScreen, rooms: Rooms, 'room/[id]': Detail, profile: ProfileScreen, synchronization: SyncScreen, 'queue/[actionId]': QueueDetail }, { initialUrl });
+  await renderRouter({ _layout: RootLayout, index: LoginScreen, rooms: Rooms, 'room/[id]': Detail, 'report/[id]': ReportScreen, profile: ProfileScreen, synchronization: SyncScreen, 'queue/[actionId]': QueueDetail }, { initialUrl });
 }
 
 async function submit() {

@@ -4,16 +4,18 @@ import { createWorker } from './worker';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { useSession } from '../auth/SessionProvider';
-import { list, type Item } from './queue';
+import { list, receipts, type Receipt, type Item } from './queue';
 
 function useDelivery() {
   const { session, isCurrent, expire } = useSession();
   const [items, setItems] = useState<Item[]>([]);
+  const [reports, setReports] = useState<Receipt[]>([]);
   const [error, setError] = useState('');
   const reload = useCallback(() => {
     if (!session || !isCurrent(session)) return;
     try {
       setItems(list(session.staff.staffId));
+      setReports(receipts(session.staff.staffId));
       setError('');
     } catch {
       setError('Cannot read saved changes. Check device storage and retry.');
@@ -45,7 +47,7 @@ function useDelivery() {
       worker.cancelRetry();
     };
   }, [worker, sync]);
-  return { items, error, sync, confirmed };
+  return { items, reports, error, sync, confirmed };
 }
 
 const Sync = createContext<ReturnType<typeof useDelivery> | null>(null);

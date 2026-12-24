@@ -1,10 +1,11 @@
+import type { Report } from '../api/issues';
 import { randomUUID } from 'expo-crypto';
 import type { Room } from '../api/rooms';
 import { blocked, project } from './projection';
 import type { StatusAction } from '../api/rooms';
 import { open, scope, writeRoom } from '../rooms/cache';
 
-export type Payload = { type: 'status'; status: StatusAction['status'] };
+export type Payload = Report | { type: 'status'; status: StatusAction['status'] };
 export type Item = {
   sequence: number;
   staffId: string;
@@ -45,10 +46,21 @@ export function mark(item: Item, state: Item['state'], problem: string | null = 
     [state, problem, Number(state === 'sending'), ...scope(item.staffId), item.actionId]);
 }
 
-export function complete(item: Item, room: Room) {
+export type Receipt = { reference: string; roomId: string; actionId: string };
+
+export function receipts(staffId: string) {
+  return open().getAllSync<Receipt>(
+    'SELECT reference, roomId, actionId FROM receipts_v1 WHERE origin=? AND staffId=? ORDER BY rowid DESC',
+    scope(staffId));
+}
+
+export function complete(item: Item, result: Room | { reference: string }) {
   const db = open();
   db.withTransactionSync(() => {
-    writeRoom(item.staffId, room);
+    if ('reference' in result) {
+      db.runSync('INSERT INTO receipts_v1 VALUES (?, ?, ?, ?, ?)',
+        [...scope(item.staffId), item.roomId, item.actionId, result.reference]);
+    } else writeRoom(item.staffId, result);
     db.runSync('DELETE FROM outbox_v1 WHERE origin = ? AND staffId = ? AND actionId = ?',
       [...scope(item.staffId), item.actionId]);
   });

@@ -35,6 +35,10 @@ function RoomDetail({ id }: { id: string }) {
           <Text style={common.buttonText}>{plan.next === 'CLEANING' ? 'Start cleaning' : 'Mark ready'}</Text>
         </Pressable>
       )}
+      {data?.[0] && plan && <Pressable accessibilityRole="button" style={common.card}
+        onPress={() => router.push({ pathname: '/report/[id]', params: { id } })}>
+        <Text style={common.body}>Report an issue</Text>
+      </Pressable>}
     </StaffScreen>
   );
 }

@@ -1,3 +1,4 @@
+import { sendReport } from '../api/issues';
 import axios from 'axios';
 import type { Session } from '../api/auth';
 import { changeStatus, type Room } from '../api/rooms';
@@ -5,6 +6,9 @@ import { blocked } from './projection';
 import { complete, list, mark, type Item } from './queue';
 
 async function deliver(session: Session, item: Item) {
+  if (item.payload.type === 'issue') {
+    return sendReport(session, item.roomId, item.actionId, item.expectedVersion, item.payload);
+  }
   return changeStatus(session, item.roomId, {
     actionId: item.actionId, expectedVersion: item.expectedVersion, status: item.payload.status,
   });
@@ -29,7 +33,7 @@ export function createWorker(session: Session, current: () => boolean, expire: (
         if (!item || blocked(item) || item.staffId !== session.staff.staffId) return;
         mark(item, 'sending');
         publish();
-        let result: Room;
+        let result: Room | { reference: string };
         try {
           result = await deliver(session, item);
         } catch (error) {
@@ -48,7 +52,7 @@ export function createWorker(session: Session, current: () => boolean, expire: (
         }
         if (!current()) return;
         complete(item, result);
-        publish(result);
+        publish('reference' in result ? undefined : result);
       }
     } catch {
       if (current()) storageError();

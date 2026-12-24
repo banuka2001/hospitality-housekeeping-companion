@@ -7,7 +7,7 @@ import { useSync } from '../sync/SyncProvider';
 import { common, StaffScreen } from '../ui/StaffScreen';
 
 export default function SyncScreen() {
-  const { items, sync, error } = useSync();
+  const { items, reports, sync, error } = useSync();
   const attention = items.filter(blocked).length;
   const head = items[0];
   return (
@@ -26,7 +26,8 @@ export default function SyncScreen() {
       {items.map((item, index) => (
         <Pressable key={item.actionId} style={common.card} accessibilityRole="button"
           onPress={() => router.push({ pathname: '/queue/[actionId]', params: { actionId: item.actionId } })}>
-          <Text style={styles.heading}>Room status update · {label(item.payload.status)}</Text>
+          <Text style={styles.heading}>{item.payload.type === 'status' ? 'Room status update · ' + label(item.payload.status)
+            : 'Issue report · ' + label(item.payload.category)}</Text>
           <Text style={common.body}>Saved at {new Date(item.createdAt).toLocaleString()}</Text>
           <Text accessibilityLiveRegion="polite" style={blocked(item) ? common.error : styles.warning}>
             {index ? 'Waiting for earlier action' : item.problem ??
@@ -35,6 +36,10 @@ export default function SyncScreen() {
           <Text style={styles.heading}>{blocked(item) ? 'Refresh & review' : 'View details'}</Text>
         </Pressable>
       ))}
+      {reports.map(report => <View key={report.actionId} style={common.card}>
+        <Text style={styles.heading}>Issue reported · Confirmed by server</Text>
+        <Text selectable style={common.body}>{report.reference}</Text>
+      </View>)}
     </StaffScreen>
   );
 }
