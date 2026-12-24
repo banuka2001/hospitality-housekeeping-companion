@@ -73,4 +73,18 @@ class RoomAccessTest {
         change("staff-001", "r1", start).andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(1)).andExpect(jsonPath("$.status").value("CLEANING"));
     }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void staleActionCannotAdvanceEvenWhenNextStepIsAllowed() throws Exception {
+        String start = """
+                {"status":"CLEANING","actionId":"start","expectedVersion":0}
+                """;
+        change("staff-001", "r1", start).andExpect(status().isOk());
+        change("staff-001", "r1", start.replace("start", "end").replace("CLEANING", "READY"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
+        String token = sessions.issue(new StaffIdentity("staff-001", "fern")).token();
+        http.perform(get("/rooms/r1").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.status").value("CLEANING")).andExpect(jsonPath("$.version").value(1));
+    }
 }

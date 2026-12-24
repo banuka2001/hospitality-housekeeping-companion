@@ -43,11 +43,18 @@ class RoomService {
         }
     }
 
+    static class Conflict extends RuntimeException {
+        Conflict(String code) { super(code); }
+    }
+
     @Transactional
     Snapshot change(String staffId, String id, Change change) {
         Assignment assignment = assignments.findByStaffIdAndRoomId(staffId, id)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND));
+        if (assignment.room().version() != change.expectedVersion()) {
+            throw new Conflict("STALE_VERSION");
+        }
         assignment.room().transition(change.status(), false);
         assignments.flush();
         return Snapshot.from(assignment);

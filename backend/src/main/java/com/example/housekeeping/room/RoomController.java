@@ -38,6 +38,12 @@ class RoomController {
         return rooms.change(staff.staffId(), id, change);
     }
 
+    @ExceptionHandler({RoomService.Conflict.class, org.springframework.dao.OptimisticLockingFailureException.class})
+    ResponseEntity<Problem> conflict(Exception error) {
+        String code = error instanceof RoomService.Conflict ? error.getMessage() : "STALE_VERSION";
+        return ResponseEntity.status(409).body(new Problem(code));
+    }
+
     record Problem(String code) {}
 
     @ExceptionHandler({HttpMessageNotReadableException.class, IllegalArgumentException.class})

@@ -147,3 +147,5 @@ Automated verification uses `./mvnw verify` from backend and `npm run typecheck`
 ## Room status API
 
 Use the same bearer session as for the list. Send `PATCH /rooms/r1/status` with JSON such as `{"status":"CLEANING","expectedVersion":0,"actionId":"example-first-clean"}`. Choose a unique action ID per intended change (1–64 letters, digits, underscores or hyphens). Use the version from the confirmed snapshot. The response is the same room shape as GET with the new version and UTC time. The service derives staff identity from authentication. Missing credentials return 401. Missing and unassigned rooms return 404. A 400 includes a code of INVALID_REQUEST or INVALID_TRANSITION. Pending allows Start cleaning, Cleaning allows Mark ready. The inspection fixture alone can advance Ready to Inspected.
+
+A stale expectedVersion returns 409 with code STALE_VERSION. Refresh and review the current room before requesting another change. Every accepted step increments the version by one.
