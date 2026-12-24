@@ -54,7 +54,7 @@ Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android scrip
 
 The standard emulator reaches the development computer at `http://10.0.2.2:8080`. To override it, copy `mobile/.env.example` to `mobile/.env.local`, change `EXPO_PUBLIC_API_URL` and restart Metro. This value is visible to the app. Keep credentials out of it. For an authorized USB device, use `adb reverse tcp:8080 tcp:8080` and `http://127.0.0.1:8080`. Without forwarding, that address on Android points back to Android itself. The USB route is an alternative and has not been tested here.
 
-HTTP is for this local debug setup only. The generated debug manifest allows it. No global release exception is configured. A debug APK requires Metro. A standalone submission build and the hotel's acceptance scenarios are pending.
+HTTP is for local demonstration only. A debug APK requires Metro. For a bundled installation, see [Standalone Android demo](#standalone-android-demo).
 
 ## Local demo accounts
 
@@ -172,7 +172,7 @@ predicts one version increment, so Start cleaning at v0 and Mark ready at v1
 can both be saved offline. Confirmation alone advances the displayed status.
 A newer read never rewrites a pending version. Discarding a rejected status
 also discards its later same-room dependents after explicit confirmation.
-Issue reports will check the projected version without incrementing it.
+Issue reports check the projected version without incrementing it.
 
 ## Verify synchronization
 
@@ -272,3 +272,35 @@ Start the demo profile as described above. Check `curl -fsS http://127.0.0.1:808
 for UP. Sign in after a fresh seed or explicit reset to check three assignments
 for Fern and two for Sage. Use the same API origin throughout one test.
 Neither the assessment nor any local development notes are needed to run it.
+
+## Standalone Android demo
+
+The local assessment APK targets an **x86_64 emulator**. It includes the
+JavaScript bundle and does not require Metro. The generated release variant
+uses the Expo template's debug signer for local evaluation only. It is not
+a store build or an ARM phone package. Build from the repository root with
+the Android toolchain above. The script overwrites the generated release
+manifest and loopback network configuration inside ignored `mobile/android`.
+
+```bash
+(cd mobile && npm ci && bash build-demo.sh)
+adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
+adb reverse tcp:8080 tcp:8080
+adb shell am start -n com.example.housekeeping/.MainActivity
+```
+
+Run the backend on the host as above. If given the standalone APK separately,
+use its path with `adb install -r` and skip the build. Reapply the mapping
+after reconnecting a device. Release HTTP is permitted only to 127.0.0.1.
+Unlike the debug example, the standalone APK always calls **device port
+8080**. For a backend on host port 18088 map `adb reverse tcp:8080 tcp:18088`.
+To simulate an outage redirect to an unused port with
+`adb reverse tcp:8080 tcp:18089`, force-stop and reopen while still mapped
+to the unused port. Check the cached label **before** saving work. Force-stop
+and reopen again to verify persistence, then restore the actual mapping.
+Never clear app data in the middle of this test.
+
+```bash
+adb shell am force-stop com.example.housekeeping
+adb shell am start -n com.example.housekeeping/.MainActivity
+```

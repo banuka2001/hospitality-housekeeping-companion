@@ -6,6 +6,7 @@
     "scheme": "housekeeping",
     "plugins": ["expo-router", ["expo-image-picker", { "microphonePermission": false }]],
     "android": {
+      "allowBackup": false,
       "package": "com.example.housekeeping"
     }
   }
