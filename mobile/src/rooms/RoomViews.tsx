@@ -65,7 +65,7 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
       <Text style={common.body}>{cached && 'Cached · '}Last confirmed update · {new Date(room.updatedAt).toLocaleString()}</Text>
       {changes.map(item => (
         <Text key={item.actionId} accessibilityLiveRegion="polite" style={styles.warning}>
-          Saved locally · Pending sync · {label(item.payload.status)} requested
+          {item.problem ?? (item.state === 'sending' ? 'Syncing…' : 'Saved locally · Pending sync')} · {label(item.payload.status)} requested
         </Text>
       ))}
       {detail && <>

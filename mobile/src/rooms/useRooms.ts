@@ -12,13 +12,17 @@ import { clearRooms, forgetRoom, readRooms, saveRooms } from './cache';
 export function useRooms(id?: string) {
   const path = usePathname();
   const { session, isCurrent, expire } = useSession();
-  const [data, setData] = useState<Room[]>();
+  const [snapshots, setData] = useState<Room[]>();
   const [cached, setCached] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const sequence = useRef(0);
 
   const sync = useSync();
+  const data = snapshots?.map(room => {
+    const latest = sync.confirmed[room.id];
+    return latest?.version > room.version ? latest : room;
+  });
   const plan = data?.[0] && project(data[0], sync.items);
 
   function advance() {
@@ -26,7 +30,7 @@ export function useRooms(id?: string) {
     if (!session || !isCurrent(session) || !id || !room || loading || !plan?.next) return;
     try {
       enqueue(session.staff.staffId, room, { type: 'status', status: plan.next });
-      sync.reload();
+      sync.sync();
     } catch {
       setMessage('Could not save this change. Check saved work and try again.');
     }

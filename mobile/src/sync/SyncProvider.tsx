@@ -1,10 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import NetInfo from '@react-native-community/netinfo';
+import type { Room } from '../api/rooms';
+import { createWorker } from './worker';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { useSession } from '../auth/SessionProvider';
 import { list, type Item } from './queue';
 
 function useDelivery() {
-  const { session, isCurrent } = useSession();
+  const { session, isCurrent, expire } = useSession();
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState('');
   const reload = useCallback(() => {
@@ -16,8 +19,29 @@ function useDelivery() {
       setError('Cannot read saved changes. Check device storage and retry.');
     }
   }, [session, isCurrent]);
-  useEffect(reload, [reload]);
-  return { items, error, reload };
+  const [confirmed, setConfirmed] = useState<Record<string, Room>>({});
+  const worker = useMemo(() => session && createWorker(session, () => isCurrent(session),
+    () => expire(session), room => {
+      if (room) setConfirmed(previous => ({ ...previous, [room.id]: room }));
+      reload();
+    }, () => setError('Could not update saved work. Check storage and retry.')),
+  [session, isCurrent, expire, reload]);
+
+  const sync = useCallback(() => {
+    reload();
+    void worker?.run();
+  }, [worker, reload]);
+
+  useEffect(() => {
+    if (!worker) return;
+    sync();
+    let connected: boolean | null = null;
+    return NetInfo.addEventListener(state => {
+      if (state.isConnected && connected === false) sync();
+      connected = state.isConnected;
+    });
+  }, [worker, sync]);
+  return { items, error, sync, confirmed };
 }
 
 const Sync = createContext<ReturnType<typeof useDelivery> | null>(null);

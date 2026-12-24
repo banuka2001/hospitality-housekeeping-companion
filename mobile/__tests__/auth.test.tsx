@@ -1,3 +1,5 @@
+import '../testing/sqlite';
+jest.mock('@react-native-community/netinfo', () => ({ addEventListener: () => () => {} }));
 import { Alert } from 'react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import * as SecureStore from 'expo-secure-store';
@@ -14,9 +16,10 @@ import { api } from '../src/api/client';
 jest.mock('@expo-google-fonts/manrope', () => ({ useFonts: () => [true, null] }));
 jest.mock('@expo/vector-icons/MaterialCommunityIcons', () => 'Icon');
 jest.mock('../src/rooms/cache', () => ({
+  ...jest.requireActual('../src/rooms/cache'),
   clearRooms: jest.fn(), saveRooms: jest.fn(), forgetRoom: jest.fn(), readRooms: jest.fn(),
 }));
-jest.mock('expo-crypto', () => ({ randomUUID: () => 'stable-demo-id' }));
+jest.mock('expo-crypto', () => ({ randomUUID: () => require('node:crypto').randomUUID() }));
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(),
   setItemAsync: jest.fn(),

@@ -1,3 +1,4 @@
+import { useSync } from '../../sync/SyncProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
@@ -11,6 +12,7 @@ export default function Detail() {
 }
 
 function RoomDetail({ id }: { id: string }) {
+  const { items, sync } = useSync();
   const { data, cached, loading, message, refresh, advance, plan } = useRooms(id);
   return (
     <StaffScreen refresh={refresh}>
@@ -19,6 +21,11 @@ function RoomDetail({ id }: { id: string }) {
       </Pressable>
       <Feedback {...{ loading, message, refresh }} />
       {data?.[0] && <View style={common.card}><RoomInfo cached={cached} detail room={data[0]} /></View>}
+      {items[0]?.roomId === id && items[0].state === 'retry' && (
+        <Pressable accessibilityRole="button" onPress={sync} style={common.button}>
+          <Text style={common.buttonText}>Retry change</Text>
+        </Pressable>
+      )}
       {plan?.next && (
         <Pressable accessibilityRole="button" disabled={loading} onPress={advance} style={common.button}>
           <Text style={common.buttonText}>{plan.next === 'CLEANING' ? 'Start cleaning' : 'Mark ready'}</Text>
