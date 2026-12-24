@@ -1,3 +1,4 @@
+import { useSync } from '../sync/SyncProvider';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,16 +9,16 @@ import { colors, font } from '../ui/theme';
 
 export const label = (value: string) => value[0] + value.slice(1).toLowerCase();
 
-export function Navigation({ profile = false }) {
+export function Navigation({ profile = false, sync = false }) {
   return (
     <View style={styles.nav}>
-      {(['Rooms', 'Profile'] as const).map(item => {
-        const selected = profile === (item === 'Profile');
+      {(['Rooms', 'Sync', 'Profile'] as const).map(item => {
+        const selected = item === (profile ? 'Profile' : sync ? 'Sync' : 'Rooms');
         return (
           <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected }}
             style={[styles.tab, selected && styles.chosen]}
-            onPress={() => router.navigate(item === 'Rooms' ? '/rooms' : '/profile')}>
-            <Icon name={item === 'Rooms' ? 'bed-outline' : 'account-outline'} size={22}
+            onPress={() => router.navigate(item === 'Rooms' ? '/rooms' : item === 'Sync' ? '/synchronization' : '/profile')}>
+            <Icon name={item === 'Rooms' ? 'bed-outline' : item === 'Sync' ? 'sync' : 'account-outline'} size={22}
               color={selected ? colors.forest : colors.card} />
             <Text style={[common.buttonText, selected && styles.ink]}>{item}</Text>
           </Pressable>
@@ -51,6 +52,8 @@ const actions = {
 
 export function RoomInfo({ room, cached, detail = false }: { room: Room; cached: boolean; detail?: boolean }) {
   const [backgroundColor, color] = badges[room.status];
+  const { items } = useSync();
+  const changes = items.filter(item => item.roomId === room.id);
   const high = room.priority === 'HIGH';
   return (
     <>
@@ -60,6 +63,11 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
         <Text style={[styles.badge, { backgroundColor, color }]}>{label(room.status)}</Text>
       </View>
       <Text style={common.body}>{cached && 'Cached · '}Last confirmed update · {new Date(room.updatedAt).toLocaleString()}</Text>
+      {changes.map(item => (
+        <Text key={item.actionId} accessibilityLiveRegion="polite" style={styles.warning}>
+          {item.problem ?? (item.state === 'sending' ? 'Syncing…' : 'Saved locally · Pending sync')} · {label(item.payload.status)} requested
+        </Text>
+      ))}
       {detail && <>
         <Text style={styles.heading}>Confirmed status</Text>
         {statuses.map(status => (
@@ -67,9 +75,8 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
             {label(status)}{status === room.status ? ' · Current' : ''}
           </Text>
         ))}
-        <Text style={common.body}>{statuses.indexOf(room.status) < 2 ? 'Next staff action · ' : ''}
-          {actions[room.status]}</Text>
-        {cached && <Text style={common.body}>View only</Text>}
+        {!changes.length && <Text style={common.body}>{statuses.indexOf(room.status) < 2 ? 'Next staff action · ' : ''}
+          {actions[room.status]}</Text>}
       </>}
     </>
   );

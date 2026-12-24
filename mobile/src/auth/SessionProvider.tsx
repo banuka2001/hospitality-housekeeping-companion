@@ -8,7 +8,7 @@ import { clearRooms } from '../rooms/cache';
 import { api } from '../api/client';
 
 const key = 'housekeeping.session.v1';
-const expired = 'Your session expired. Sign in again.';
+const expired = 'Your session expired. Sign in again. Saved changes stay with your account.';
 
 type Status = 'restoring' | 'clearing' | 'signedOut' | 'verified' | 'unverified' | 'storageError';
 type Auth = {

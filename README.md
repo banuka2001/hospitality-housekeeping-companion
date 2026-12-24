@@ -1,6 +1,6 @@
 # Hospitality Housekeeping Companion
 
-An Android prototype for hotel housekeeping staff. Staff can sign in with one of two fictional accounts and view their profile. The Expo app connects to a local Spring Boot service backed by H2. Staff can read their assigned rooms. Status changes, issues and offline synchronization are pending.
+An Android prototype for hotel housekeeping staff. Staff can sign in with one of two fictional accounts and view their profile. The Expo app connects to a local Spring Boot service backed by H2. Staff can read their assigned rooms. Staff can queue cleaning actions offline and review synchronization conflicts.
 
 ## Requirements
 
@@ -50,7 +50,7 @@ npm ci
 npm run android
 ```
 
-Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My rooms**. Open Profile to verify the username and staff ID. Try an incorrect password first to check the error. Rebuild after upgrading from a previous phase so the app includes both SecureStore and SQLite.
+Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My rooms**. Open Profile to verify the username and staff ID. Try an incorrect password first to check the error. Rebuild after upgrading from a previous phase so the app includes SecureStore, SQLite, Crypto and NetInfo.
 
 The standard emulator reaches the development computer at `http://10.0.2.2:8080`. To override it, copy `mobile/.env.example` to `mobile/.env.local`, change `EXPO_PUBLIC_API_URL` and restart Metro. This value is visible to the app. Keep credentials out of it. For an authorized USB device, use `adb reverse tcp:8080 tcp:8080` and `http://127.0.0.1:8080`. Without forwarding, that address on Android points back to Android itself. The USB route is an alternative and has not been tested here.
 
@@ -92,15 +92,15 @@ First sign-in requires the local service. Expo SecureStore holds the issued sess
 
 In **My profile**, tap **Log out**. Cancel to stay signed in or confirm to hide the profile and remove the saved session. If secure storage fails, use **Clear session and retry** to finish removal. Back and a fresh launch should both keep the profile inaccessible after logout. Sign in as the second staff member and check the ID changes.
 
-Try confirming logout while the service is unreachable. The phone clears its local session independently. If the revocation request cannot reach a running server, the server token can remain valid until expiry or a service restart. There are no queued changes yet.
+Try confirming logout while the service is unreachable. The phone clears its local session independently. If the revocation request cannot reach a running server, the server token can remain valid until expiry or a service restart. Unfinished changes remain isolated by account.
 
 ## Room access rules
 
-GET `/me/rooms` returns assignments in priority and room number order. GET `/rooms/{id}` (for example `/rooms/r1`) checks ownership again. Both use the staff ID from Spring Security. Each result contains id, number, priority, status, updatedAt (UTC status time) and version. Status changes and issue reports are planned. A client-supplied staff ID cannot select another account.
+GET `/me/rooms` returns assignments in priority and room number order. GET `/rooms/{id}` (for example `/rooms/r1`) checks ownership again. Both use the staff ID from Spring Security. Each result contains id, number, priority, status, updatedAt (UTC status time) and version. A client-supplied staff ID cannot select another account.
 
 - List only rooms assigned to the signed-in staff member. Check the assignment again for details, status changes, issue reports and attachments, including retries.
 - Return 401 for invalid authentication. Give the same 404 for missing and unassigned rooms so another staff member cannot discover them by ID.
-- Saved rooms belong to the signed-in staff member and are removed on logout. Future queued work must also be scoped to its owner. A second user must never see or submit another person's pending work.
+- Saved rooms belong to the signed-in staff member and are removed on logout. Queued work stays scoped to its owner. A second user must never see or submit another person's pending work.
 
 ## Verify
 
@@ -137,7 +137,7 @@ Restart normally to preserve changes. A server restart invalidates sessions.
 
 Rebuild Android after installing expo-sqlite. The debug build uses a private app SQLite file named `assignments.db`. A complete list replaces that staff member's rows in one transaction. A successful detail read updates one record. Each row includes the server status time and version. The phone records a separate fetch time. Keys include the API origin, staff ID and room ID. Logout removes all saved assignment lists and rooms. For a fresh demo, log out before resetting the server fixtures.
 
-1. Sign in online with the first demo account. Check the three assignments and open Room 204. **Filter rooms** combines status and priority. Counts at the top cover the full assignment list. Each detail shows the confirmed status and next action in read-only mode.
+1. Sign in online with the first demo account. Check the three assignments and open Room 204. **Filter rooms** combines status and priority. Counts at the top cover the full assignment list. Each detail shows the confirmed status and next action with a separate pending indicator for local requests.
 2. Keep Metro and the backend process running. Temporarily redirect the API to an unused port using the emulator steps below. Force-stop the app from Android settings and relaunch within the saved session lifetime. Open Room 204 again. Expect a cached label and fetch time. The room timestamp is the last server status update. Assignments may change while disconnected.
 3. Restore API access and press **Try again**. Expect the cached label to disappear after a successful read. A backend restart invalidates tokens and requires a fresh login. A missing local copy requires a connection. An expired or rejected session clears saved rooms. Denied details cannot be opened from cache.
 4. Disconnect the API again. From **Profile**, log out and confirm. Relaunch and expect sign-in. Restore access, use the second demo account and check that only 309 and 305 appear. In the demo, the service keeps sessions in memory. Disconnecting the phone preserves these sessions until expiry.
@@ -156,4 +156,32 @@ To simulate inspection, stop the backend after a room is Ready. From backend run
 
 ## Online cleaning walkthrough
 
-Rebuild Android with Expo Crypto installed. From the first demo account choose 204, tap Start cleaning and wait for Cleaning before tapping Mark ready. The next step requires inspection. While the response is outstanding, repeated taps are disabled. A rejected command retains the confirmed status for review. Refresh to check the latest assignment after a conflict. If a response is lost, Retry change uses the same identity on this screen. This Phase 3 flow keeps the retry in memory until the durable sync implementation.
+Rebuild Android with Expo Crypto installed. From the first demo account choose 204, tap Start cleaning and wait for Cleaning before tapping Mark ready. The next step requires inspection. While the response is outstanding, repeated taps are disabled. A rejected command retains the confirmed status for review. Refresh to check the latest assignment after a conflict. If a response is lost, Retry change uses the identity saved in SQLite.
+
+## Offline delivery model
+
+The private SQLite database keeps confirmed rooms separate from pending work in
+`outbox_v1`. An increasing sequence orders each API origin and staff member's
+actions even when timestamps tie. Each row stores the original ID, version,
+room, typed payload, device time, delivery state, attempts and safe error text.
+Logging out clears room snapshots and retains unfinished work for the same
+account. Finish or resolve outstanding work before resetting the fixtures.
+
+One strict FIFO stops at the first unresolved change. Each queued cleaning step
+predicts one version increment, so Start cleaning at v0 and Mark ready at v1
+can both be saved offline. Confirmation alone advances the displayed status.
+A newer read never rewrites a pending version. Discarding a rejected status
+also discards its later same-room dependents after explicit confirmation.
+Issue reports will check the projected version without incrementing it.
+
+## Verify synchronization
+
+1. Start with a fresh demo. Use the port mapping in the offline walkthrough. Open 204 before interrupting the API. Existing HTTP connections may survive a mapping change. Force-stop and reopen after changing the mapping and verify the cached warning before tapping Start cleaning. Check that Pending remains the confirmed status. Open Sync and inspect the outstanding change.
+2. Force-stop and reopen the installed app without changing the mapping, clearing data or restarting the server. The change should still appear. Restore the mapping. A failed connection, timeout, 408, 429 or 5xx schedules another attempt after 2, 4, 8, 16 then 30 seconds while the app runs. NetInfo reconnect, startup, enqueue and Sync now also trigger delivery. A link alone cannot prove the API is reachable.
+3. For a conflict, repeat with 201 and Mark ready. While disconnected, sign in as the same staff member on a second client and mark 201 ready. Reconnect the first client. Select Sync → Refresh & review. Compare the requested and current versions. The matching status does not confirm the first client's action. Discard only after reviewing the dependent count. Reopen the room before making a new request.
+4. Restarting the service invalidates sessions. A 401 closes protected screens. Sign back in as the original owner to continue. Other permanent rejections stop the queue for explicit review. Inspect the event counts with the query above. The client runs in the foreground and on launch, with no background service.
+
+Android 35 debug verification used a fresh fixture and a real process restart.
+Room 309 kept its action ID across two attempts, then automatic retry drained the
+queue after reconnection. H2 contained one matching Cleaning event at version 1.
+A separate Room 201 conflict left only the competing request in H2.

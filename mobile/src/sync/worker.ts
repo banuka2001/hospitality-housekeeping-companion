@@ -1,0 +1,60 @@
+import axios from 'axios';
+import type { Session } from '../api/auth';
+import { changeStatus, type Room } from '../api/rooms';
+import { blocked } from './projection';
+import { complete, list, mark, type Item } from './queue';
+
+async function deliver(session: Session, item: Item) {
+  return changeStatus(session, item.roomId, {
+    actionId: item.actionId, expectedVersion: item.expectedVersion, status: item.payload.status,
+  });
+}
+
+export function createWorker(session: Session, current: () => boolean, expire: () => void,
+  publish: (room?: Room) => void, storageError: () => void) {
+  let busy = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function cancelRetry() {
+    clearTimeout(timer);
+  }
+
+  async function run() {
+    if (busy || !current()) return;
+    cancelRetry();
+    busy = true;
+    try {
+      while (current()) {
+        const [item] = list(session.staff.staffId);
+        if (!item || blocked(item) || item.staffId !== session.staff.staffId) return;
+        mark(item, 'sending');
+        publish();
+        let result: Room;
+        try {
+          result = await deliver(session, item);
+        } catch (error) {
+          if (!current()) return;
+          const code = axios.isAxiosError(error) ? error.response?.status : undefined;
+          if (code === 401) return expire();
+          if (code === 409) mark(item, 'conflict', 'Room changed. Review required.');
+          else if (code && code < 500 && code !== 408 && code !== 429) {
+            mark(item, 'failed', 'Change rejected. Review required.');
+          } else {
+            mark(item, 'retry', 'Change unconfirmed. Waiting to retry.');
+            timer = setTimeout(run, Math.min(30000, 2000 * 2 ** Math.min(4, item.attempts)));
+          }
+          publish();
+          return;
+        }
+        if (!current()) return;
+        complete(item, result);
+        publish(result);
+      }
+    } catch {
+      if (current()) storageError();
+    } finally {
+      busy = false;
+    }
+  }
+  return { run, cancelRetry };
+}
