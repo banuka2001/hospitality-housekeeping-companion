@@ -100,3 +100,15 @@ test('a report follows the projected version and stores only the confirmed refer
   expect(receipts('report')[0].reference).toBe(reference);
   expect(list('report')).toEqual([]);
 });
+
+test('a missing attachment blocks the issue without a text-only fallback', async () => {
+  const { worker, patch } = setup('missing');
+  patch.mockResolvedValue(result);
+  enqueue('missing', room, { type: 'issue', category: 'OTHER', notes: 'Light',
+    photo: { mime: 'image/png', uri: 'file:///missing', size: 40, checksum: 'absent' } });
+  const post = jest.spyOn(api, 'post');
+  await worker.run();
+  await worker.run();
+  expect(list('missing')[0]).toMatchObject({ state: 'failed', attempts: 1 });
+  expect(post).not.toHaveBeenCalled();
+});

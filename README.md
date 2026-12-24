@@ -201,3 +201,20 @@ POST `/issues` uses bearer authentication and multipart fields `roomId`,
 version blocks a new report with 409. Reports never advance the room. The
 issue row is also the event and receipt. An exact replay returns its original
 reference. Reusing an ID across action types or changing the report returns 409.
+
+### Try a report
+
+Open an assigned room, choose **Report an issue**, select a category and enter
+fictional notes. Choose a synthetic sample from the system picker or tap
+**Take photo** and deny the camera permission to continue with text alone.
+Cancel selection or remove a photo without clearing the form. A saved photo
+is copied to the app's private documents directory before enqueue. A missing
+or changed copy stops that item for review. Discard explicitly and make a
+new report instead of changing a sent payload. Completed or discarded files
+are removed, with another cleanup on sign-in. Confirmed references remain
+in Sync until logout. Read-only event checks after stopping the server:
+
+```sql
+SELECT room_id, expected_version, issue_reference, OCTET_LENGTH(photo) FROM issue;
+SELECT staff_id, action_id, COUNT(*) FROM issue GROUP BY staff_id, action_id;
+```
