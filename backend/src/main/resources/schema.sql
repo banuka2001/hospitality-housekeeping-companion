@@ -17,3 +17,17 @@ CREATE TABLE IF NOT EXISTS assignment (
     staff_id VARCHAR(32) NOT NULL REFERENCES staff(id),
     priority VARCHAR(16) NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS room_event (
+    staff_id VARCHAR(32) NOT NULL REFERENCES staff(id),
+    action_id VARCHAR(64) NOT NULL,
+    room_id VARCHAR(32) NOT NULL REFERENCES room(id),
+    expected_version BIGINT NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    room_number VARCHAR(16) NOT NULL,
+    priority VARCHAR(16) NOT NULL,
+    updated_at VARCHAR(40) NOT NULL,
+    result_version BIGINT NOT NULL,
+    PRIMARY KEY (staff_id, action_id),
+    UNIQUE (room_id, result_version)
+);

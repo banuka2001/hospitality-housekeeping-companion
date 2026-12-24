@@ -11,14 +11,22 @@ export default function Detail() {
 }
 
 function RoomDetail({ id }: { id: string }) {
-  const { data, cached, loading, message, refresh } = useRooms(id);
+  const { data, cached, loading, message, refresh, advance, saving, review, retry } = useRooms(id);
+  const target = data?.[0]?.status;
+  const canChange = target === 'PENDING' || target === 'CLEANING';
   return (
-    <StaffScreen refresh={refresh}>
+    <StaffScreen refresh={saving ? undefined : refresh}>
       <Pressable accessibilityRole="button" style={common.button} onPress={() => router.dismissTo('/rooms')}>
         <Text style={common.buttonText}>Back to rooms</Text>
       </Pressable>
-      <Feedback {...{ loading, message, refresh }} />
+      {!saving && <Feedback {...{ loading, message, refresh }} />}
       {data?.[0] && <View style={common.card}><RoomInfo cached={cached} detail room={data[0]} /></View>}
+      {canChange && !cached && !review && (
+        <Pressable accessibilityRole="button" disabled={saving} onPress={advance} style={common.button}>
+          <Text style={common.buttonText}>{saving ? 'Updating…' : retry ? 'Retry change'
+            : target === 'PENDING' ? 'Start cleaning' : 'Mark ready'}</Text>
+        </Pressable>
+      )}
     </StaffScreen>
   );
 }

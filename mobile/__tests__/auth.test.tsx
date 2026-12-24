@@ -16,6 +16,7 @@ jest.mock('@expo/vector-icons/MaterialCommunityIcons', () => 'Icon');
 jest.mock('../src/rooms/cache', () => ({
   clearRooms: jest.fn(), saveRooms: jest.fn(), forgetRoom: jest.fn(), readRooms: jest.fn(),
 }));
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'stable-demo-id' }));
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(),
   setItemAsync: jest.fn(),
@@ -164,7 +165,7 @@ test('filters the active list, opens a stable ID and hides denied details', asyn
   await fireEvent.press(screen.getByText('Ready'));
   await fireEvent.press(await screen.findByText('Clear filters'));
   await fireEvent.press(screen.getByText('Room 204'));
-  expect(await screen.findByText(/Start cleaning/)).toBeOnTheScreen();
+  expect(await screen.findByText(/Next staff action/)).toBeOnTheScreen();
   expect(get).toHaveBeenCalledWith('/rooms/r1', { headers: { Authorization: 'Bearer ' + session.token } });
   await fireEvent.press(screen.getByText('Refresh'));
   expect(await screen.findByText(/Room unavailable/)).toBeOnTheScreen();
@@ -194,10 +195,10 @@ test('restores only the current saved list and detail until refresh succeeds', a
   expect(await screen.findByText(/Cached data/)).toBeOnTheScreen();
   expect(readRooms).toHaveBeenCalledWith(staff.staffId, undefined);
   await fireEvent.press(screen.getByText('Room 204'));
-  expect(await screen.findByText(/Start cleaning/)).toBeOnTheScreen();
+  expect(await screen.findByText(/Next staff action/)).toBeOnTheScreen();
   expect(readRooms).toHaveBeenCalledWith(staff.staffId, room.id);
   await fireEvent.press(screen.getByText('Try again'));
-  expect(await screen.findByText(/Mark ready/)).toBeOnTheScreen();
+  expect(await screen.findByText("Mark ready")).toBeOnTheScreen();
   expect(screen.queryByText(/Cached data/)).toBeNull();
   expect(saveRooms).toHaveBeenLastCalledWith(staff.staffId, [expect.objectContaining({ version: 1 })], true);
 });
@@ -256,4 +257,25 @@ test('keeps live rooms usable during a cache write failure and offers cleanup re
   await fireEvent.press(await screen.findByText('Clear session and retry'));
   expect(await screen.findByText('Welcome back')).toBeOnTheScreen();
   expect(clearRooms).toHaveBeenCalledTimes(2);
+});
+
+test('reuses an uncertain request and applies only confirmed versions', async () => {
+  jest.spyOn(api, 'post').mockResolvedValue({ data: session });
+  jest.spyOn(api, 'get').mockResolvedValueOnce({ data: [room] }).mockResolvedValueOnce({ data: room });
+  const patch = jest.spyOn(api, 'patch').mockRejectedValueOnce(offline)
+    .mockResolvedValueOnce({ data: { ...room, version: 1, status: 'CLEANING' } })
+    .mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } });
+  await openApp();
+  await submit();
+  await fireEvent.press(await screen.findByText('Room 204'));
+  await fireEvent.press(await screen.findByText('Start cleaning'));
+  expect(await screen.findByText(/unconfirmed/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Retry change'));
+  expect(await screen.findByText('Mark ready')).toBeOnTheScreen();
+  expect(patch.mock.calls[0]).toEqual(patch.mock.calls[1]);
+  expect(patch.mock.calls[0][1]).toMatchObject({ expectedVersion: 0, status: 'CLEANING' });
+  await fireEvent.press(screen.getByText('Mark ready'));
+  expect(await screen.findByText(/Room changed/)).toBeOnTheScreen();
+  expect(screen.getByText(/Cleaning · Current/)).toBeOnTheScreen();
+  expect(screen.queryByText('Mark ready')).toBeNull();
 });
