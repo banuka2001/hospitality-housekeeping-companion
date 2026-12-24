@@ -72,7 +72,7 @@ export default function ReportScreen() {
       {receipt ? <>
         <Text style={styles.heading}>Confirmed by server</Text>
         <Text selectable style={common.body}>{receipt.reference}</Text>
-      </> : <Text style={styles.warning}>{storageError || item?.problem ||
+      </> : <Text style={styles.warning}>{storageError || item?.problem || (item && item !== items[0] ? 'Pending sync · Waiting for earlier action' : '') ||
         (item?.state === 'sending' ? 'Sending report…' : 'Pending sync · Awaiting server confirmation')}</Text>}
     </View>
     <Pressable accessibilityRole="button" style={common.button} onPress={() => router.replace('/synchronization')}>

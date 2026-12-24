@@ -8,6 +8,8 @@ import { cleanOrphans, list, receipts, type Receipt, type Item } from './queue';
 
 function useDelivery() {
   const { session, isCurrent, expire } = useSession();
+  const [loaded, setLoaded] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
   const [reports, setReports] = useState<Receipt[]>([]);
   const [error, setError] = useState('');
@@ -16,6 +18,7 @@ function useDelivery() {
     try {
       setItems(list(session.staff.staffId));
       setReports(receipts(session.staff.staffId));
+      setLoaded(true);
       setError('');
     } catch {
       setError('Cannot read saved changes. Check device storage and retry.');
@@ -44,6 +47,7 @@ function useDelivery() {
     sync();
     let connected: boolean | null = null;
     const unsubscribe = NetInfo.addEventListener(state => {
+      setOffline(state.isConnected === false);
       if (state.isConnected && connected === false) sync();
       connected = state.isConnected;
     });
@@ -52,7 +56,7 @@ function useDelivery() {
       worker.cancelRetry();
     };
   }, [worker, sync, session]);
-  return { items, reports, error, sync, confirmed };
+  return { loaded, offline, items, reports, error, sync, confirmed };
 }
 
 const Sync = createContext<ReturnType<typeof useDelivery> | null>(null);

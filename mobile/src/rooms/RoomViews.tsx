@@ -1,3 +1,4 @@
+import { blocked } from '../sync/projection';
 import { useSync } from '../sync/SyncProvider';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
@@ -52,7 +53,7 @@ const actions = {
 
 export function RoomInfo({ room, cached, detail = false }: { room: Room; cached: boolean; detail?: boolean }) {
   const [backgroundColor, color] = badges[room.status];
-  const { items } = useSync();
+  const { items, confirmed } = useSync();
   const changes = items.filter(item => item.roomId === room.id);
   const high = room.priority === 'HIGH';
   return (
@@ -63,9 +64,15 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
         <Text style={[styles.badge, { backgroundColor, color }]}>{label(room.status)}</Text>
       </View>
       <Text style={common.body}>{cached && 'Cached · '}Last confirmed update · {new Date(room.updatedAt).toLocaleString()}</Text>
+      {detail && confirmed[room.id]?.version === room.version &&
+        <Text accessibilityLiveRegion="polite" style={[styles.badge, styles.success]}>
+          Status confirmed · {label(room.status)}
+        </Text>}
       {changes.map(item => (
-        <Text key={item.actionId} accessibilityLiveRegion="polite" style={styles.warning}>
-          {item.problem ?? (item.state === 'sending' ? 'Syncing…' : 'Saved locally · Pending sync')} · {item.payload.type === 'issue' ? 'Issue report' : label(item.payload.status) + ' requested'}
+        <Text key={item.actionId} accessibilityLiveRegion="polite" style={blocked(item) ? styles.high : styles.warning}>
+          {items[0] !== item ? 'Waiting for earlier action' : item.problem ??
+            (item.state === 'sending' ? 'Syncing…' : 'Saved locally · Pending sync')}{'\n'}
+          {item.payload.type === 'issue' ? 'Issue report' : label(item.payload.status) + ' requested'}
         </Text>
       ))}
       {detail && <>
@@ -92,6 +99,7 @@ export const styles = StyleSheet.create({
   heading: { color: colors.forest, fontFamily: font.semibold, fontSize: 18, textAlign: 'center' },
   warning: { color: colors.caution, backgroundColor: colors.cautionSurface, padding: 12, fontFamily: font.medium },
   badge: { color: colors.secondary, backgroundColor: colors.canvas, borderRadius: 8, padding: 8, fontFamily: font.semibold },
+  success: { color: badges.READY[1], backgroundColor: badges.READY[0] },
   high: { color: colors.error, backgroundColor: colors.errorSurface },
   chip: { minHeight: 48, justifyContent: 'center', padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 20 },
 });
