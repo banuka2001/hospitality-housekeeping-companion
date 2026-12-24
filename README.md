@@ -194,3 +194,10 @@ synthetic JPEG or PNG may be up to 5 MiB and 16 million pixels. The server
 checks the decoded image and declared type. The fixture stores bytes in H2
 to keep one report, attachment and action receipt atomic. This is for small
 local demonstrations. Resetting rooms removes reports and attachments too.
+
+POST `/issues` uses bearer authentication and multipart fields `roomId`,
+`actionId`, `expectedVersion`, `category` (uppercase, underscores for spaces),
+`notes` and optional `photo`. The response contains `reference`. A stale
+version blocks a new report with 409. Reports never advance the room. The
+issue row is also the event and receipt. An exact replay returns its original
+reference. Reusing an ID across action types or changing the report returns 409.

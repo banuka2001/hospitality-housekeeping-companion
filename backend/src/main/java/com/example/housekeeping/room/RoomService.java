@@ -55,6 +55,8 @@ class RoomService {
     Snapshot change(String staffId, String id, Change change) {
         // Serialize this demo actor's action IDs through commit, including across rooms.
         database.queryForList("SELECT id FROM staff WHERE id = ? FOR UPDATE", staffId);
+        if (database.queryForObject("SELECT COUNT(*) FROM issue WHERE staff_id=? AND action_id=?",
+                Integer.class, staffId, change.actionId()) != 0) throw new Conflict("ACTION_ID_REUSED");
         Assignment assignment = assignments.findByStaffIdAndRoomId(staffId, id)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND));
@@ -83,5 +85,37 @@ class RoomService {
                 """, staffId, change.actionId(), id, change.expectedVersion(), result.status().name(),
                 result.number(), result.priority().name(), result.updatedAt().toString(), result.version());
         return result;
+    }
+
+    record Receipt(String reference) {}
+
+    @Transactional
+    Receipt report(String staffId, Issue issue) {
+        database.queryForList("SELECT id FROM staff WHERE id = ? FOR UPDATE", staffId);
+        Assignment assignment = assignments.findByStaffIdAndRoomId(staffId, issue.roomId())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND));
+        if (database.queryForObject("SELECT COUNT(*) FROM room_event WHERE staff_id=? AND action_id=?",
+                Integer.class, staffId, issue.actionId()) != 0) throw new Conflict("ACTION_ID_REUSED");
+        var previous = database.query("SELECT * FROM issue WHERE staff_id=? AND action_id=?", (row, index) -> {
+            if (!issue.roomId().equals(row.getString("room_id"))
+                    || issue.expectedVersion() != row.getLong("expected_version")
+                    || !issue.category().name().equals(row.getString("category"))
+                    || !issue.notes().equals(row.getString("notes"))
+                    || !java.util.Objects.equals(issue.photoType(), row.getString("photo_type"))
+                    || !java.util.Arrays.equals(issue.photo(), row.getBytes("photo"))) {
+                throw new Conflict("ACTION_ID_REUSED");
+            }
+            return new Receipt(row.getString("issue_reference"));
+        }, staffId, issue.actionId());
+        if (!previous.isEmpty()) return previous.getFirst();
+        if (assignment.room().version() != issue.expectedVersion()) throw new Conflict("STALE_VERSION");
+        String reference = "ISS-" + java.util.UUID.randomUUID();
+        database.update("""
+                INSERT INTO issue (issue_reference, staff_id, room_id, action_id, expected_version, category,
+                    notes, photo_type, photo, accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                """, reference, staffId, issue.roomId(), issue.actionId(), issue.expectedVersion(),
+                issue.category().name(), issue.notes(), issue.photoType(), issue.photo());
+        return new Receipt(reference);
     }
 }
