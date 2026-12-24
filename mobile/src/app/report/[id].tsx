@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { copyPhoto, removePhoto } from '../../issues/files';
 import { PhotoField, type Photo } from '../../issues/PhotoField';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useRef, useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 
 import { categories, type Category } from '../../api/issues';
@@ -24,6 +24,7 @@ export default function ReportScreen() {
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
+  const notesInput = useRef<ComponentRef<typeof TextInput>>(null);
   const submitted = useRef(false);
   const room = data?.[0];
   const receipt = reports.find(report => report.actionId === saved);
@@ -83,7 +84,7 @@ export default function ReportScreen() {
     </Pressable>
   </StaffScreen>;
 
-  return <StaffScreen>
+  return <StaffScreen reveal={notesInput}>
     <Text accessibilityRole="header" style={common.title}>Report an issue</Text>
     {!room ? <Feedback {...{ message, loading, refresh }} /> : <>
       <Text style={styles.heading}>Room {room.number}</Text>
@@ -99,7 +100,7 @@ export default function ReportScreen() {
           </Pressable>)}
         </View>
         <Text style={styles.heading}>Notes</Text>
-        <TextInput accessibilityLabel="Notes" multiline value={notes} onChangeText={value => { setNotes(value); setError(''); }}
+        <TextInput ref={notesInput} accessibilityLabel="Notes" multiline value={notes} onChangeText={value => { setNotes(value); setError(''); }}
           placeholder="Describe what needs attention…" textAlignVertical="top"
           style={[common.body, { textAlign: 'left', borderWidth: 1, borderColor: colors.border,
             borderRadius: 12, padding: 12, minHeight: 112 }]} />

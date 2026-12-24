@@ -11,17 +11,22 @@ import { colors, font } from '../ui/theme';
 export const label = (value: string) => value[0] + value.slice(1).toLowerCase().replaceAll('_', ' ');
 
 export function Navigation({ profile = false, sync = false }) {
+  const { items } = useSync();
+  const review = items.filter(blocked).length;
   return (
     <View style={styles.nav}>
       {(['Rooms', 'Sync', 'Profile'] as const).map(item => {
         const selected = item === (profile ? 'Profile' : sync ? 'Sync' : 'Rooms');
         return (
-          <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected }}
+          <Pressable key={item} accessibilityRole="tab"
+            accessibilityLabel={item === 'Sync' && items.length
+              ? 'Sync, ' + items.length + ' outstanding, ' + review + ' need review' : item}
+            accessibilityState={{ selected }}
             style={[styles.tab, selected && styles.chosen]}
             onPress={() => router.navigate(item === 'Rooms' ? '/rooms' : item === 'Sync' ? '/synchronization' : '/profile')}>
             <Icon name={item === 'Rooms' ? 'bed-outline' : item === 'Sync' ? 'sync' : 'account-outline'} size={22}
               color={selected ? colors.forest : colors.card} />
-            <Text style={[common.buttonText, selected && styles.ink]}>{item}</Text>
+            <Text style={[common.buttonText, styles.navLabel, selected && styles.ink]}>{item}</Text>
           </Pressable>
         );
       })}
@@ -92,6 +97,7 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
 export const styles = StyleSheet.create({
   nav: { backgroundColor: colors.forest, marginHorizontal: 16, marginBottom: 12, padding: 8,
     borderRadius: 28, flexDirection: 'row', elevation: 4 },
+  navLabel: { fontSize: 12, paddingHorizontal: 2 },
   tab: { flex: 1, minHeight: 56, justifyContent: 'center', alignItems: 'center', borderRadius: 20 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   chosen: { backgroundColor: colors.sage },
@@ -101,5 +107,5 @@ export const styles = StyleSheet.create({
   badge: { color: colors.secondary, backgroundColor: colors.canvas, borderRadius: 8, padding: 8, fontFamily: font.semibold },
   success: { color: badges.READY[1], backgroundColor: badges.READY[0] },
   high: { color: colors.error, backgroundColor: colors.errorSurface },
-  chip: { minHeight: 48, justifyContent: 'center', padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 20 },
+  chip: { minHeight: 48, minWidth: 48, maxWidth: '100%', justifyContent: 'center', padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 20 },
 });
