@@ -22,7 +22,7 @@ export function SessionRoutes() {
   if (status === 'storageError') {
     return (
       <StaffScreen>
-        <Text style={common.body}>Local storage is unavailable. Clear the saved session to sign in again.</Text>
+        <Text style={common.body}>Local storage is unavailable. Retry to clear the session and saved rooms before signing in.</Text>
         <Pressable accessibilityRole="button" style={common.button} onPress={retryStorage}>
           <Text style={common.buttonText}>Clear session and retry</Text>
         </Pressable>

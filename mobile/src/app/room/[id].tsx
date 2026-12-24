@@ -11,14 +11,14 @@ export default function Detail() {
 }
 
 function RoomDetail({ id }: { id: string }) {
-  const { data, loading, message, refresh } = useRooms(id);
+  const { data, cached, loading, message, refresh } = useRooms(id);
   return (
     <StaffScreen refresh={refresh}>
       <Pressable accessibilityRole="button" style={common.button} onPress={() => router.dismissTo('/rooms')}>
         <Text style={common.buttonText}>Back to rooms</Text>
       </Pressable>
       <Feedback {...{ loading, message, refresh }} />
-      {data?.[0] && <View style={common.card}><RoomInfo detail room={data[0]} /></View>}
+      {data?.[0] && <View style={common.card}><RoomInfo cached={cached} detail room={data[0]} /></View>}
     </StaffScreen>
   );
 }

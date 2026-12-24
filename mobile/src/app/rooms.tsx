@@ -23,7 +23,8 @@ function Choices({ title, values, selected, choose }: {
 }
 
 export default function Rooms() {
-  const { data, loading, message, refresh } = useRooms();
+  const { data, cached, loading, message, refresh } = useRooms();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
   const visible = data?.filter(room => (!status || room.status === status) && (!priority || room.priority === priority));
@@ -38,8 +39,15 @@ export default function Rooms() {
           <Text style={common.body}>{ready} of {data.length} ready or inspected</Text>
         </View>
         {!data.length ? <Text style={common.body}>No rooms assigned</Text> : <>
-          <Choices title="statuses" values={statuses} selected={status} choose={setStatus} />
-          <Choices title="priorities" values={priorities} selected={priority} choose={setPriority} />
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: filtersOpen }}
+            style={[styles.chip, styles.chosen]} onPress={() => setFiltersOpen(!filtersOpen)}>
+            <Text style={common.body}>{filtersOpen ? 'Hide filters' : 'Filter rooms'}
+              {!!status && ' · ' + label(status)}{!!priority && ' · ' + label(priority)}</Text>
+          </Pressable>
+          {filtersOpen && <>
+            <Choices title="statuses" values={statuses} selected={status} choose={setStatus} />
+            <Choices title="priorities" values={priorities} selected={priority} choose={setPriority} />
+          </>}
           <Text accessibilityLiveRegion="polite" style={styles.heading}>Showing {visible.length} of {data.length} rooms</Text>
           {!visible.length && <>
             <Text style={common.body}>No matching rooms</Text>
@@ -53,7 +61,7 @@ export default function Rooms() {
           {visible.map(room => (
             <Pressable key={room.id} accessibilityRole="button" style={common.card}
               onPress={() => router.push({ pathname: '/room/[id]', params: { id: room.id } })}>
-              <RoomInfo room={room} />
+              <RoomInfo cached={cached} room={room} />
             </Pressable>
           ))}
         </>}

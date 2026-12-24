@@ -49,7 +49,7 @@ const actions = {
   READY: 'Waiting for authorized inspection', INSPECTED: 'Inspection complete',
 };
 
-export function RoomInfo({ room, detail = false }: { room: Room; detail?: boolean }) {
+export function RoomInfo({ room, cached, detail = false }: { room: Room; cached: boolean; detail?: boolean }) {
   const [backgroundColor, color] = badges[room.status];
   const high = room.priority === 'HIGH';
   return (
@@ -59,7 +59,7 @@ export function RoomInfo({ room, detail = false }: { room: Room; detail?: boolea
         <Text style={[styles.badge, high && styles.high]}>⚑ {label(room.priority)} priority</Text>
         <Text style={[styles.badge, { backgroundColor, color }]}>{label(room.status)}</Text>
       </View>
-      <Text style={common.body}>Last confirmed update · {new Date(room.updatedAt).toLocaleString()}</Text>
+      <Text style={common.body}>{cached && 'Cached · '}Last confirmed update · {new Date(room.updatedAt).toLocaleString()}</Text>
       {detail && <>
         <Text style={styles.heading}>Confirmed status</Text>
         {statuses.map(status => (
