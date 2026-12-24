@@ -4,6 +4,8 @@ import * as SecureStore from 'expo-secure-store';
 
 import RootLayout from '../src/app/_layout';
 import LoginScreen from '../src/app';
+import Rooms from '../src/app/rooms';
+import Detail from '../src/app/room/[id]';
 import ProfileScreen from '../src/app/profile';
 import { api } from '../src/api/client';
 
@@ -21,7 +23,7 @@ const cached = JSON.stringify({ origin: api.defaults.baseURL, session });
 const unauthorized = { isAxiosError: true, response: { status: 401 } };
 
 async function openApp(initialUrl = '/') {
-  await renderRouter({ _layout: RootLayout, index: LoginScreen, profile: ProfileScreen }, { initialUrl });
+  await renderRouter({ _layout: RootLayout, index: LoginScreen, rooms: Rooms, 'room/[id]': Detail, profile: ProfileScreen }, { initialUrl });
 }
 
 async function submit() {
@@ -56,11 +58,13 @@ test('guards profile deep links and validates required fields before sending cre
 
 test('rejects wrong credentials then saves only session data on success', async () => {
   const post = jest.spyOn(api, 'post').mockRejectedValueOnce(unauthorized).mockResolvedValueOnce({ data: session });
+  jest.spyOn(api, 'get').mockResolvedValue({ data: [] });
   await openApp();
   await submit();
   expect(await screen.findByText('Username or password is incorrect.')).toBeOnTheScreen();
   expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
   await submit();
+  await fireEvent.press(await screen.findByText('Profile'));
   expect(await screen.findByText(staff.username)).toBeOnTheScreen();
   expect(post).toHaveBeenLastCalledWith('/auth/login', { username: 'example', password: 'sample' });
   expect(SecureStore.setItemAsync).toHaveBeenCalledWith(expect.any(String), cached);
@@ -77,8 +81,9 @@ test('cannot sign in when secure storage cannot save the session', async () => {
 
 test('offline restoration labels a saved identity and a later 401 closes the protected route', async () => {
   jest.mocked(SecureStore.getItemAsync).mockResolvedValue(cached);
-  const get = jest.spyOn(api, 'get').mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(unauthorized);
+  const get = jest.spyOn(api, 'get').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: [] }).mockRejectedValueOnce(unauthorized);
   await openApp();
+  await fireEvent.press(await screen.findByText('Profile'));
   await fireEvent.press(await screen.findByText('Retry'));
   expect(get).toHaveBeenCalledWith('/me', { headers: { Authorization: 'Bearer ' + session.token } });
   expect(await screen.findByText('Your session expired. Sign in again.')).toBeOnTheScreen();
@@ -106,10 +111,11 @@ test('offline logout clears storage and prevents an old 401 from removing a newe
   jest.mocked(SecureStore.getItemAsync).mockResolvedValue(cached);
   let rejectLate!: (error: unknown) => void;
   const late = new Promise<never>((_, reject) => { rejectLate = reject; });
-  jest.spyOn(api, 'get').mockRejectedValueOnce(new Error('offline')).mockReturnValueOnce(late);
+  jest.spyOn(api, 'get').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: [] }).mockReturnValueOnce(late).mockResolvedValue({ data: [] });
   const next = { ...session, token: 'second-test', staff: { username: 'other', staffId: 'second' } };
   const post = jest.spyOn(api, 'post').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: next });
   await openApp();
+  await fireEvent.press(await screen.findByText('Profile'));
   await fireEvent.press(await screen.findByText('Retry'));
   await confirmLogout();
   expect(await screen.findByText('Welcome back')).toBeOnTheScreen();
@@ -118,6 +124,7 @@ test('offline logout clears storage and prevents an old 401 from removing a newe
   expect(post).toHaveBeenCalledWith('/auth/logout', null, { headers: { Authorization: 'Bearer ' + session.token } });
   await submit();
   await act(async () => rejectLate(unauthorized));
+  await fireEvent.press(await screen.findByText('Profile'));
   expect(await screen.findByText('other')).toBeOnTheScreen();
   expect(SecureStore.deleteItemAsync).toHaveBeenCalledTimes(1);
 });
@@ -128,9 +135,41 @@ test('cleanup failure keeps the profile hidden and allows a local retry', async 
   jest.spyOn(api, 'get').mockResolvedValue({ data: staff });
   jest.spyOn(api, 'post').mockResolvedValue({ status: 204 });
   await openApp();
+  await fireEvent.press(await screen.findByText('Profile'));
   await confirmLogout();
   expect(screen.queryByText(staff.username)).toBeNull();
   await fireEvent.press(await screen.findByText('Clear session and retry'));
   expect(await screen.findByText('Welcome back')).toBeOnTheScreen();
   expect(SecureStore.deleteItemAsync).toHaveBeenCalledTimes(2);
+});
+
+const room = {
+  id: 'r1', number: '204', priority: 'HIGH', status: 'PENDING', version: 0, updatedAt: '2026-12-24T08:00:00Z',
+};
+
+test('filters the active list, opens a stable ID and hides denied details', async () => {
+  jest.spyOn(api, 'post').mockResolvedValue({ data: session });
+  const get = jest.spyOn(api, 'get').mockResolvedValueOnce({ data: [room] })
+    .mockResolvedValueOnce({ data: room })
+    .mockRejectedValueOnce({ isAxiosError: true, response: { status: 404 } });
+  await openApp();
+  await submit();
+  expect(await screen.findByText('Room 204')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Ready'));
+  await fireEvent.press(await screen.findByText('Clear filters'));
+  await fireEvent.press(screen.getByText('Room 204'));
+  expect(await screen.findByText(/Start cleaning/)).toBeOnTheScreen();
+  expect(get).toHaveBeenCalledWith('/rooms/r1', { headers: { Authorization: 'Bearer ' + session.token } });
+  await fireEvent.press(screen.getByText('Refresh'));
+  expect(await screen.findByText(/Room unavailable/)).toBeOnTheScreen();
+  expect(screen.queryByText('Room 204')).toBeNull();
+});
+
+test('distinguishes a failed list from a confirmed empty shift', async () => {
+  jest.spyOn(api, 'post').mockResolvedValue({ data: session });
+  jest.spyOn(api, 'get').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: [] });
+  await openApp();
+  await submit();
+  await fireEvent.press(await screen.findByText('Try again'));
+  expect(await screen.findByText('No rooms assigned')).toBeOnTheScreen();
 });

@@ -13,6 +13,9 @@ type Status = 'restoring' | 'clearing' | 'signedOut' | 'verified' | 'unverified'
 type Auth = {
   status: Status;
   staff: Staff | null;
+  session: Session | null;
+  isCurrent: (session: Session) => boolean;
+  expire: (session: Session) => void;
   notice: string;
   signIn: (username: string, password: string) => Promise<string | null>;
   signOut: () => void;
@@ -96,6 +99,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
     };
   }, [clearSession, recheck]);
 
+  const isCurrent = useCallback((session: Session) => current.current === session, []);
+  const expire = useCallback((session: Session) => {
+    if (isCurrent(session)) void clearSession(expired);
+  }, [clearSession, isCurrent]);
+
   const active = status === 'verified' || status === 'unverified';
   useEffect(() => {
     const session = current.current;
@@ -139,6 +147,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   return (
     <SessionContext.Provider value={{
+      session: active ? current.current : null, isCurrent, expire,
       status, notice, staff: active ? current.current?.staff ?? null : null,
       signIn, signOut, recheck, retryStorage: () => void clearSession('Please sign in again.'),
     }}>

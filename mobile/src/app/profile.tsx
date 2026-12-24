@@ -1,3 +1,4 @@
+import { Navigation } from '../rooms/RoomViews';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useSession } from '../auth/SessionProvider';
@@ -14,7 +15,7 @@ export default function ProfileScreen() {
     ]);
   }
   return (
-    <StaffScreen>
+    <StaffScreen footer={<Navigation profile />}>
       <Text accessibilityRole="header" style={common.title}>My profile</Text>
       <View style={common.card}>
         <View style={styles.avatar}>

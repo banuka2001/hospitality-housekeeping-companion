@@ -20,7 +20,7 @@ export async function login(username: string, password: string) {
 }
 
 // Bind each request to its original session. Never set shared Axios defaults.
-function authorization(session: Session) {
+export function authorization(session: Session) {
   return { headers: { Authorization: `Bearer ${session.token}` } };
 }
 

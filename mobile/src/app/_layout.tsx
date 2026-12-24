@@ -35,6 +35,8 @@ export function SessionRoutes() {
         <Stack.Screen name="index" />
       </Stack.Protected>
       <Stack.Protected guard={!!staff}>
+        <Stack.Screen name="rooms" />
+        <Stack.Screen name="room/[id]" />
         <Stack.Screen name="profile" />
       </Stack.Protected>
     </Stack>

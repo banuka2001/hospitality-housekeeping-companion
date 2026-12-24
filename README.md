@@ -50,7 +50,7 @@ npm ci
 npm run android
 ```
 
-Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My profile** with the corresponding username and staff ID. Try an incorrect password first to check the error. If upgrading from Phase 0, rebuild the debug app with the commands above to install SecureStore.
+Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My rooms**. Open Profile to verify the username and staff ID. Try an incorrect password first to check the error. If upgrading from Phase 0, rebuild the debug app with the commands above to install SecureStore.
 
 The standard emulator reaches the development computer at `http://10.0.2.2:8080`. To override it, copy `mobile/.env.example` to `mobile/.env.local`, change `EXPO_PUBLIC_API_URL` and restart Metro. This value is visible to the app. Keep credentials out of it. For an authorized USB device, use `adb reverse tcp:8080 tcp:8080` and `http://127.0.0.1:8080`. Without forwarding, that address on Android points back to Android itself. The USB route is an alternative and has not been tested here.
 
@@ -86,13 +86,13 @@ Each random token lasts eight hours. The server keeps sessions in memory, so res
 
 ## Session restoration
 
-First sign-in requires the local service. Expo SecureStore holds the issued session and its API origin. The app checks GET /me on relaunch and when returning to the foreground. An unreachable service allows an unexpired saved identity to appear with a verification warning. Retry when the service is reachable. Expired sessions and rejected credentials require signing in again. There is no offline password check. The profile is the only protected screen until the room dashboard is implemented.
+First sign-in requires the local service. Expo SecureStore holds the issued session and its API origin. The app checks GET /me on relaunch and when returning to the foreground. An unreachable service allows an unexpired saved identity to appear with a verification warning. Retry when the service is reachable. Expired sessions and rejected credentials require signing in again. There is no offline password check. Rooms, room detail and profile require a session.
 
 ## Log out and switch accounts
 
 In **My profile**, tap **Log out**. Cancel to stay signed in or confirm to hide the profile and remove the saved session. If secure storage fails, use **Clear session and retry** to finish removal. Back and a fresh launch should both keep the profile inaccessible after logout. Sign in as the second staff member and check the ID changes.
 
-Try confirming logout while the service is unreachable. The phone clears its local session independently. If the revocation request cannot reach a running server, the server token can remain valid until expiry or a service restart. No room cache or pending work exists yet.
+Try confirming logout while the service is unreachable. The phone clears its local session independently. If the revocation request cannot reach a running server, the server token can remain valid until expiry or a service restart. There are no queued changes yet.
 
 ## Room access rules
 

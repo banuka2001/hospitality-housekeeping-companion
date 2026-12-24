@@ -1,0 +1,90 @@
+import Icon from '@expo/vector-icons/MaterialCommunityIcons';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { statuses, type Room } from '../api/rooms';
+import { common } from '../ui/StaffScreen';
+import { colors, font } from '../ui/theme';
+
+export const label = (value: string) => value[0] + value.slice(1).toLowerCase();
+
+export function Navigation({ profile = false }) {
+  return (
+    <View style={styles.nav}>
+      {(['Rooms', 'Profile'] as const).map(item => {
+        const selected = profile === (item === 'Profile');
+        return (
+          <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected }}
+            style={[styles.tab, selected && styles.chosen]}
+            onPress={() => router.navigate(item === 'Rooms' ? '/rooms' : '/profile')}>
+            <Icon name={item === 'Rooms' ? 'bed-outline' : 'account-outline'} size={22}
+              color={selected ? colors.forest : colors.card} />
+            <Text style={[common.buttonText, selected && styles.ink]}>{item}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function Feedback({ loading, message, refresh }: {
+  loading: boolean; message: string; refresh: () => void;
+}) {
+  return (
+    <>
+      {!!message && <Text accessibilityLiveRegion="polite" style={styles.warning}>{message}</Text>}
+      <Pressable accessibilityRole="button" disabled={loading} onPress={refresh} style={common.button}>
+        <Text style={common.buttonText}>{loading ? 'Loading…' : message ? 'Try again' : 'Refresh'}</Text>
+      </Pressable>
+    </>
+  );
+}
+
+const badges = {
+  PENDING: ['#E9EDF2', '#465366'], CLEANING: ['#E1EDFF', '#1D4B91'],
+  READY: ['#DFF3E8', '#22643F'], INSPECTED: ['#EAE4F5', '#634491'],
+};
+const actions = {
+  PENDING: 'Start cleaning', CLEANING: 'Mark ready',
+  READY: 'Waiting for authorized inspection', INSPECTED: 'Inspection complete',
+};
+
+export function RoomInfo({ room, detail = false }: { room: Room; detail?: boolean }) {
+  const [backgroundColor, color] = badges[room.status];
+  const high = room.priority === 'HIGH';
+  return (
+    <>
+      <Text style={common.title}>Room {room.number}</Text>
+      <View style={styles.row}>
+        <Text style={[styles.badge, high && styles.high]}>⚑ {label(room.priority)} priority</Text>
+        <Text style={[styles.badge, { backgroundColor, color }]}>{label(room.status)}</Text>
+      </View>
+      <Text style={common.body}>Last confirmed update · {new Date(room.updatedAt).toLocaleString()}</Text>
+      {detail && <>
+        <Text style={styles.heading}>Confirmed status</Text>
+        {statuses.map(status => (
+          <Text key={status} style={status === room.status ? styles.heading : common.body}>
+            {label(status)}{status === room.status ? ' · Current' : ''}
+          </Text>
+        ))}
+        <Text style={common.body}>{statuses.indexOf(room.status) < 2 ? 'Next staff action · ' : ''}
+          {actions[room.status]}</Text>
+        <Text style={common.body}>View only</Text>
+      </>}
+    </>
+  );
+}
+
+export const styles = StyleSheet.create({
+  nav: { backgroundColor: colors.forest, marginHorizontal: 16, marginBottom: 12, padding: 8,
+    borderRadius: 28, flexDirection: 'row', elevation: 4 },
+  tab: { flex: 1, minHeight: 56, justifyContent: 'center', alignItems: 'center', borderRadius: 20 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  chosen: { backgroundColor: colors.sage },
+  ink: { color: colors.forest },
+  heading: { color: colors.forest, fontFamily: font.semibold, fontSize: 18, textAlign: 'center' },
+  warning: { color: colors.caution, backgroundColor: colors.cautionSurface, padding: 12, fontFamily: font.medium },
+  badge: { color: colors.secondary, backgroundColor: colors.canvas, borderRadius: 8, padding: 8, fontFamily: font.semibold },
+  high: { color: colors.error, backgroundColor: colors.errorSurface },
+  chip: { minHeight: 48, justifyContent: 'center', padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 20 },
+});
