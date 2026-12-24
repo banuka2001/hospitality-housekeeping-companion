@@ -1,6 +1,6 @@
 # Hospitality Housekeeping Companion
 
-An Android prototype for hotel housekeeping staff. Phase 0 checks connectivity from an Expo app to a local Spring Boot service and its H2 database. The only screen checks the service and lets you retry. Login, rooms, issues, offline sync and demo accounts are still pending.
+An Android prototype for hotel housekeeping staff. Staff can sign in with one of two fictional accounts and view their profile. The Expo app connects to a local Spring Boot service backed by H2. Room assignments, issues and offline work synchronization are pending.
 
 ## Requirements
 
@@ -8,8 +8,8 @@ The setup below uses Linux, JDK 21 (tested with OpenJDK 21.0.13.1), Node.js 26.1
 
 | Component | Versions used |
 | --- | --- |
-| Service | Maven wrapper 3.3.4, Maven 3.9.11, Spring Boot 3.5.16, Spring Data JPA 3.5.13, H2 2.3.232 |
-| App | Expo 58.1.5, Expo Router 58.1.2, React Native 0.88.2, React 19.3.0, TypeScript 6.0.3, Axios 1.23.0 |
+| Service | Maven wrapper 3.3.4, Maven 3.9.11, Spring Boot 3.5.16, Spring Data JPA 3.5.13, Spring Security 6.5.11, H2 2.3.232 |
+| App | Expo 58.1.5, Expo Router 58.1.2, React Native 0.88.2, React 19.3.0, TypeScript 6.0.3, Axios 1.23.0, Expo SecureStore 58.0.4 |
 | Android | SDK platform 37.0, build tools 37.0.0 and 36.0.0, NDK 27.1.12297006, CMake 3.22.1, Gradle 9.4.1, Android 35 x86_64 emulator |
 
 Install Android SDK command-line tools and the listed components via the Android SDK manager, including platform tools, emulator and a system image. Set `JAVA_HOME` to your JDK and `ANDROID_HOME` to your actual SDK directory. The following example assumes the SDK is in the default user directory.
@@ -38,7 +38,7 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-The API binds to loopback on port 8080 and creates `backend/data/housekeeping.mv.db`. Run from `backend/` so the relative path stays consistent. No separate database server, global Maven, credentials or seed data are needed for this check.
+The API binds to loopback on port 8080 and creates `backend/data/housekeeping.mv.db`. Run from `backend/` so the relative path stays consistent. The staff fixtures load automatically on an empty staff table. No separate database server or global Maven is needed.
 
 **Terminal 2 · Android app**
 
@@ -50,11 +50,57 @@ npm ci
 npm run android
 ```
 
-Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. The screen should change from **Checking connection** to **Connected**. Use **Check again** after stopping Spring Boot to see **Connection failed**. Restart the service, wait for the health check to succeed and tap **Retry**.
+Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My profile** with the corresponding username and staff ID. Try an incorrect password first to check the error. If upgrading from Phase 0, rebuild the debug app with the commands above to install SecureStore.
 
 The standard emulator reaches the development computer at `http://10.0.2.2:8080`. To override it, copy `mobile/.env.example` to `mobile/.env.local`, change `EXPO_PUBLIC_API_URL` and restart Metro. This value is visible to the app. Keep credentials out of it. For an authorized USB device, use `adb reverse tcp:8080 tcp:8080` and `http://127.0.0.1:8080`. Without forwarding, that address on Android points back to Android itself. The USB route is an alternative and has not been tested here.
 
 HTTP is for this local debug setup only. The generated debug manifest allows it. No global release exception is configured. A debug APK requires Metro. A standalone submission build and the hotel's acceptance scenarios are pending.
+
+## Local demo accounts
+
+These credentials are intentionally public and fictional. Use them only in the local demo. The backend accepts these credentials at the local sign-in endpoint.
+
+| Staff ID | Username | Demo password |
+| --- | --- | --- |
+| `staff-001` | `fern` | `FernDemo-01` |
+| `staff-002` | `sage` | `SageDemo-02` |
+
+An ordinary restart preserves a nonempty staff table. To restore the two demo accounts, stop the service and run this once from `backend/`.
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--reset-demo-staff
+```
+
+This starts the server and replaces the usernames and password hashes for the two fixed IDs, recreating missing demo rows. Other IDs are untouched. Omit the flag on later starts. This resets staff only.
+
+## Local API
+
+| Request | Behavior |
+| --- | --- |
+| GET /health | Public H2 readiness check |
+| POST /auth/login | Send JSON with username and password. Returns token, expiresAt (UTC) and staff (staffId and username). Missing fields return 400. Incorrect credentials return 401. |
+| GET /me | Requires an Authorization header with the Bearer scheme and the issued token. Returns the authenticated staff identity. |
+| POST /auth/logout | Send the same Bearer header. Returns 204 and revokes only this session. |
+
+Each random token lasts eight hours. The server keeps sessions in memory, so restarting it invalidates them. Protected requests with missing, invalid or expired credentials return 401. Use the tests to exercise the exchange without copying tokens to terminal history. This loopback fixture uses HTTP for Android development. Keep it local and use only the public demo accounts.
+
+## Session restoration
+
+First sign-in requires the local service. Expo SecureStore holds the issued session and its API origin. The app checks GET /me on relaunch and when returning to the foreground. An unreachable service allows an unexpired saved identity to appear with a verification warning. Retry when the service is reachable. Expired sessions and rejected credentials require signing in again. There is no offline password check. The profile is the only protected screen until the room dashboard is implemented.
+
+## Log out and switch accounts
+
+In **My profile**, tap **Log out**. Cancel to stay signed in or confirm to hide the profile and remove the saved session. If secure storage fails, use **Clear session and retry** to finish removal. Back and a fresh launch should both keep the profile inaccessible after logout. Sign in as the second staff member and check the ID changes.
+
+Try confirming logout while the service is unreachable. The phone clears its local session independently. If the revocation request cannot reach a running server, the server token can remain valid until expiry or a service restart. No room cache or pending work exists yet.
+
+## Planned room access rules
+
+The current API authenticates staff. Room and issue endpoints are still pending. Each operation will use the staff ID from Spring Security. A client-supplied staff ID cannot select another account.
+
+- List only rooms assigned to the signed-in staff member. Check the assignment again for details, status changes, issue reports and attachments, including retries.
+- Return 401 for invalid authentication. Give the same 404 for missing and unassigned rooms so another staff member cannot discover them by ID.
+- Scope cached rooms and pending work to the staff ID. Logout must clear private room details. A second user must never see or submit another person's pending work.
 
 ## Verify
 
@@ -63,7 +109,7 @@ HTTP is for this local debug setup only. The generated debug manifest allows it.
 (cd mobile && npm run typecheck && npm test && npx expo install --check)
 ```
 
-The two backend tests exercise a real H2 query in memory and a simulated failure. The three UI tests simulate a valid reply, network failure followed by retry, and a malformed reply. The Android check above covers actual networking.
+The backend tests exercise the health probe, demo identities, valid and invalid password checks, startup, reset, authentication, expiry and revocation. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The mobile tests cover the development probe, protected navigation, sign-in errors, secure storage, restoration, logout and late responses after switching accounts. The Android check above covers actual networking.
 
 For a separate build and installation on a running x86_64 emulator, run these from `mobile/` after `npm ci`. The generated `android/` directory is local. Keep durable configuration in `app.json`.
 

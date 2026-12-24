@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS staff (
+    id VARCHAR(32) PRIMARY KEY,
+    username VARCHAR(64) NOT NULL UNIQUE,
+    password_hash VARCHAR(100) NOT NULL
+);
