@@ -51,4 +51,18 @@ class RecoveryTest {
         clean(actor, "other").andExpect(status().isConflict());
         assertEquals(1, db.queryForObject("select count(*) from room_event", Integer.class));
     }
+
+    @Test
+    void revocationAndPreCommitFailureLeaveTheRoomUnchanged() throws Exception {
+        var staff = new StaffIdentity("staff-002", "sage");
+        var old = "Bearer " + sessions.issue(staff).token();
+        Files.createFile(directory.resolve("expire-next"));
+        clean(old, "expired").andExpect(status().isUnauthorized());
+        clean(old, "expired").andExpect(status().isUnauthorized());
+        var active = "Bearer " + sessions.issue(staff).token();
+        Files.createFile(directory.resolve("fail-next"));
+        clean(active, "expired").andExpect(status().isServiceUnavailable());
+        clean(active, "expired").andExpect(status().isNotFound());
+        assertEquals(0, db.queryForObject("select count(*) from room_event where staff_id='staff-002'", Integer.class));
+    }
 }
