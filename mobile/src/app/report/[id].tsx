@@ -1,3 +1,6 @@
+import { randomUUID } from 'expo-crypto';
+import { copyPhoto, removePhoto } from '../../issues/files';
+import { PhotoField, type Photo } from '../../issues/PhotoField';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
@@ -17,6 +20,7 @@ export default function ReportScreen() {
   const { data, loading, message, refresh, plan, cached } = useRooms(id);
   const { items, reports, sync, error: storageError } = useSync();
   const [category, setCategory] = useState<Category>();
+  const [photo, setPhoto] = useState<Photo>();
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
@@ -30,7 +34,7 @@ export default function ReportScreen() {
   }
 
   function cancel() {
-    if (!category && !notes) return leave();
+    if (!category && !notes && !photo) return leave();
     Alert.alert('Discard draft?', 'Your unsaved report will be removed.', [
       { text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: leave },
     ]);
@@ -41,11 +45,17 @@ export default function ReportScreen() {
     if (!category) return setError('Choose a category.');
     if (!notes.trim() || notes.trim().length > 300) return setError('Enter notes between 1 and 300 characters.');
     submitted.current = true;
+    const actionId = randomUUID();
+    const owner = session.staff.staffId;
+    let copied = false;
     try {
-      const actionId = enqueue(session.staff.staffId, room, { type: 'issue', category, notes: notes.trim() });
+      const attachment = photo && copyPhoto(owner, actionId, photo);
+      copied = !!attachment;
+      enqueue(owner, room, { type: 'issue', category, notes: notes.trim(), photo: attachment }, actionId);
       setSaved(actionId);
       sync();
     } catch {
+      if (copied) removePhoto(owner, actionId);
       submitted.current = false;
       setError('Could not save your report. Your draft is still here. Try again.');
     }
@@ -89,6 +99,7 @@ export default function ReportScreen() {
             borderRadius: 12, padding: 12, minHeight: 112 }]} />
         <Text style={common.body}>{notes.trim().length} / 300</Text>
       </View>
+      <PhotoField photo={photo} setPhoto={setPhoto} />
       {!!error && <Text accessibilityRole="alert" style={common.error}>{error}</Text>}
       {!plan && <Text style={styles.warning}>Review saved changes in Sync first.</Text>}
       <Pressable accessibilityRole="button" style={common.button} disabled={!plan} onPress={submit}>

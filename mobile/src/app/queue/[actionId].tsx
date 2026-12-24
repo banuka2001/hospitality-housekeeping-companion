@@ -58,6 +58,7 @@ function Review({ item }: { item: Item }) {
       <Text style={styles.heading}>Room {room.number} · Your saved request</Text>
       <Text style={common.body}>{item.payload.type === 'status' ? label(item.payload.status)
         : label(item.payload.category) + ' · ' + item.payload.notes} · Expected version {item.expectedVersion}</Text>
+      {item.payload.type === 'issue' && item.payload.photo && <Text style={common.body}>Photo attached</Text>}
       <Text style={styles.heading}>{cached ? 'Cached status' : 'Latest server status'}</Text>
       <Text style={common.body}>{label(room.status)} · Version {room.version}</Text>
       <Text style={common.body}>{new Date(room.updatedAt).toLocaleString()}</Text>

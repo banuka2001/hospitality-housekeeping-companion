@@ -4,7 +4,7 @@ import { createWorker } from './worker';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { useSession } from '../auth/SessionProvider';
-import { list, receipts, type Receipt, type Item } from './queue';
+import { cleanOrphans, list, receipts, type Receipt, type Item } from './queue';
 
 function useDelivery() {
   const { session, isCurrent, expire } = useSession();
@@ -35,7 +35,12 @@ function useDelivery() {
   }, [worker, reload]);
 
   useEffect(() => {
-    if (!worker) return;
+    if (!worker || !session) return;
+    try {
+      cleanOrphans(session.staff.staffId);
+    } catch {
+      // A failed cleanup must not prevent delivery.
+    }
     sync();
     let connected: boolean | null = null;
     const unsubscribe = NetInfo.addEventListener(state => {
@@ -46,7 +51,7 @@ function useDelivery() {
       unsubscribe();
       worker.cancelRetry();
     };
-  }, [worker, sync]);
+  }, [worker, sync, session]);
   return { items, reports, error, sync, confirmed };
 }
 

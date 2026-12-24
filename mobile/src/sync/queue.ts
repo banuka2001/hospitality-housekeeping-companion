@@ -1,3 +1,4 @@
+import { cleanup, sweep } from '../issues/files';
 import type { Report } from '../api/issues';
 import { randomUUID } from 'expo-crypto';
 import type { Room } from '../api/rooms';
@@ -71,11 +72,19 @@ export function affected(items: Item[], head: Item) {
     (head.payload.type === 'status' && item.roomId === head.roomId && item.sequence > head.sequence));
 }
 
+export function cleanOrphans(staffId: string) {
+  // Include every API origin for this owner before deciding a file is unused.
+  const rows = open().getAllSync<{ actionId: string }>(
+    'SELECT actionId FROM outbox_v1 WHERE staffId=?', [staffId]);
+  sweep(staffId, rows.map(row => row.actionId));
+}
+
 export function discard(head: Item, count: number) {
   const db = open();
+  let rows: Item[] = [];
   db.withTransactionSync(() => {
     const items = list(head.staffId);
-    const rows = affected(items, head);
+    rows = affected(items, head);
     if (items[0]?.actionId !== head.actionId || !blocked(items[0]) || rows.length !== count) {
       throw new Error('Review changed');
     }
@@ -84,4 +93,5 @@ export function discard(head: Item, count: number) {
         [...scope(head.staffId), row.actionId]);
     }
   });
+  cleanup(rows);
 }
