@@ -166,3 +166,10 @@ actions even when timestamps tie. Each row stores the original ID, version,
 room, typed payload, device time, delivery state, attempts and safe error text.
 Logging out clears room snapshots and retains unfinished work for the same
 account. Finish or resolve outstanding work before resetting the fixtures.
+
+One strict FIFO stops at the first unresolved change. Each queued cleaning step
+predicts one version increment, so Start cleaning at v0 and Mark ready at v1
+can both be saved offline. Confirmation alone advances the displayed status.
+A newer read never rewrites a pending version. Discarding a rejected status
+also discards its later same-room dependents after explicit confirmation.
+Issue reports will check the projected version without incrementing it.
