@@ -307,3 +307,22 @@ test('denied camera keeps notes and a text-only report gets a server receipt', a
   await fireEvent.press(screen.getByText('Submit issue'));
   expect(await screen.findByText(reference)).toBeOnTheScreen();
 });
+
+test('combined filters keep full confirmed counts and outstanding work visible', async () => {
+  jest.spyOn(api, 'post').mockResolvedValue({ data: { ...session, staff: { ...staff, staffId: 'shift' } } });
+  jest.spyOn(api, 'get').mockResolvedValue({ data: [
+    room, { ...room, id: 'r3', number: '208', status: 'READY', priority: 'NORMAL' },
+  ] });
+  const { enqueue } = require('../src/sync/queue');
+  enqueue('shift', room, { type: 'status', status: 'CLEANING' });
+  jest.spyOn(api, 'patch').mockRejectedValue({ isAxiosError: true, response: { status: 409 } });
+  await openApp();
+  await submit();
+  await fireEvent.press(await screen.findByText('Filter rooms'));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Ready' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Normal' }));
+  expect(screen.queryByText('Room 204')).toBeNull();
+  expect(screen.getByText('Room 208')).toBeOnTheScreen();
+  expect(screen.getByText('1 of 2 ready or inspected')).toBeOnTheScreen();
+  expect(screen.getByText(/1 awaiting confirmation/)).toBeOnTheScreen();
+});
