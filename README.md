@@ -1,6 +1,24 @@
 # Hospitality Housekeeping Companion
 
-An Android prototype for hotel housekeeping staff. Staff can sign in with one of two fictional accounts and view their profile. The Expo app connects to a local Spring Boot service backed by H2. Staff can read their assigned rooms. Staff can queue cleaning actions offline and review synchronization conflicts.
+An Android housekeeping prototype with fictional staff and rooms. Staff can
+filter assignments, start cleaning, mark rooms ready and report issues with
+optional synthetic photos. SQLite keeps unsent requests across app restarts.
+A local Spring Boot fixture enforces assignment ownership, version checks
+and duplicate prevention.
+
+**Start here.** Run the [service](#run-locally), then use the
+[standalone APK](#standalone-android-demo) or debug app. Sign in with a
+[demo account](#local-demo-accounts). For a fresh test, see
+[reset and failure controls](#reproducible-failure-controls) and
+[verification](#fresh-checkout-verification).
+
+| From | What staff can do |
+| --- | --- |
+| Sign in → Rooms | Review all confirmed counts, combine status and priority filters and open an assignment |
+| Room detail | Check the confirmed timeline, queue an allowed cleaning step or open the report form |
+| Report → receipt | Submit category, notes and optional photo. See a saved message, then the official reference after acceptance |
+| Sync → saved request | Review pending work in order, retry delivery or compare a conflict before discarding |
+| Profile | Check the current account and log out. Pending work stays with its owner |
 
 ## Requirements
 
@@ -10,6 +28,7 @@ The setup below uses Linux, JDK 21 (tested with OpenJDK 21.0.13.1), Node.js 26.1
 | --- | --- |
 | Service | Maven wrapper 3.3.4, Maven 3.9.11, Spring Boot 3.5.16, Spring Data JPA 3.5.13, Spring Security 6.5.11, H2 2.3.232 |
 | App | Expo 58.1.5, Expo Router 58.1.2, React Native 0.88.2, React 19.3.0, TypeScript 6.0.3, Axios 1.23.0, Expo SecureStore 58.0.4 |
+| Device storage and connectivity | Expo SQLite 58.0.20, SecureStore 58.0.4, Crypto 58.0.9, FileSystem 58.0.18, ImagePicker 58.0.10, NetInfo 12.0.1 |
 | Android | SDK platform 37.0, build tools 37.0.0 and 36.0.0, NDK 27.1.12297006, CMake 3.22.1, Gradle 9.4.1, Android 35 x86_64 emulator |
 
 Install Android SDK command-line tools and the listed components via the Android SDK manager, including platform tools, emulator and a system image. Set `JAVA_HOME` to your JDK and `ANDROID_HOME` to your actual SDK directory. The following example assumes the SDK is in the default user directory.
@@ -50,11 +69,11 @@ npm ci
 npm run android
 ```
 
-Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My rooms**. Open Profile to verify the username and staff ID. Try an incorrect password first to check the error. Rebuild after upgrading from a previous phase so the app includes SecureStore, SQLite, Crypto and NetInfo.
+Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My rooms**. The debug app requires Metro. The standalone demo bundles its interface. Open Profile to verify the username and staff ID. Try an incorrect password first to check the error. Rebuild after upgrading from a previous phase so the app includes SecureStore, SQLite, Crypto and NetInfo.
 
 The standard emulator reaches the development computer at `http://10.0.2.2:8080`. To override it, copy `mobile/.env.example` to `mobile/.env.local`, change `EXPO_PUBLIC_API_URL` and restart Metro. This value is visible to the app. Keep credentials out of it. For an authorized USB device, use `adb reverse tcp:8080 tcp:8080` and `http://127.0.0.1:8080`. Without forwarding, that address on Android points back to Android itself. The USB route is an alternative and has not been tested here.
 
-HTTP is for this local debug setup only. The generated debug manifest allows it. No global release exception is configured. A debug APK requires Metro. A standalone submission build and the hotel's acceptance scenarios are pending.
+HTTP is for local demonstration only. A debug APK requires Metro. For a bundled installation, see [Standalone Android demo](#standalone-android-demo).
 
 ## Local demo accounts
 
@@ -109,7 +128,7 @@ GET `/me/rooms` returns assignments in priority and room number order. GET `/roo
 (cd mobile && npm run typecheck && npm test && npx expo install --check)
 ```
 
-The backend tests exercise the health probe, demo identities, valid and invalid password checks, startup, reset, authentication, expiry and revocation. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The mobile tests cover the development probe, protected navigation, sign-in errors, secure storage, restoration, logout and late responses after switching accounts. RoomAccessTest checks both identities and direct ID requests. The mobile tests cover filtering, detail, offline restoration, refresh, denial and logout during an unfinished request. The SQLite tests use Node’s built-in SQLite module. Use the Android walkthrough below to check real device storage.
+The backend tests exercise multipart issue validation, action replay, stale changes, simulated recovery, the health probe, demo identities, valid and invalid password checks, startup, reset, authentication, expiry and revocation. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The mobile tests cover FIFO delivery, receipt handling, interrupted sends, denied camera access, missing attachments, draft cancellation, the development probe, protected navigation, sign-in errors, secure storage, restoration, logout and late responses after switching accounts. RoomAccessTest checks both identities and direct ID requests. The mobile tests cover filtering, detail, offline restoration, refresh, denial and logout during an unfinished request. The SQLite tests use Node’s built-in SQLite module. Use the Android walkthrough below to check real device storage.
 
 For a separate build and installation on a running x86_64 emulator, run these from `mobile/` after `npm ci`. The generated `android/` directory is local. Keep durable configuration in `app.json`.
 
@@ -172,7 +191,7 @@ predicts one version increment, so Start cleaning at v0 and Mark ready at v1
 can both be saved offline. Confirmation alone advances the displayed status.
 A newer read never rewrites a pending version. Discarding a rejected status
 also discards its later same-room dependents after explicit confirmation.
-Issue reports will check the projected version without incrementing it.
+Issue reports check the projected version without incrementing it.
 
 ## Verify synchronization
 
@@ -257,3 +276,119 @@ reauthentication and successful delivery. Reproduce the service checks with
 `./mvnw -Dtest=RecoveryTest,RoomAccessTest,IssueApiTest test` from backend.
 These checks use fictional local data. App sandboxing and owner-scoped queries
 do not provide separate encryption for each owner's files.
+
+## Fresh checkout verification
+
+Use a clean directory with only the repository contents. Ensure the service
+port is free and the test database is disposable. From the repository root:
+
+```bash
+(cd backend && ./mvnw -q verify)
+(cd mobile && npm ci && npm run typecheck && npm test && npx expo install --check)
+```
+
+Start the demo profile as described above. Check `curl -fsS http://127.0.0.1:8080/health`
+for UP. Sign in after a fresh seed or explicit reset to check three assignments
+for Fern and two for Sage. Use the same API origin throughout one test.
+Neither the assessment nor any local development notes are needed to run it.
+
+## Standalone Android demo
+
+The local assessment APK targets an **x86_64 emulator**. It includes the
+JavaScript bundle and does not require Metro. The generated release variant
+uses the Expo template's debug signer for local evaluation only. It is not
+a store build or an ARM phone package. Build from the repository root with
+the Android toolchain above. The script overwrites the generated release
+manifest and loopback network configuration inside ignored `mobile/android`.
+
+```bash
+(cd mobile && npm ci && bash build-demo.sh)
+adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
+adb reverse tcp:8080 tcp:8080
+adb shell am start -n com.example.housekeeping/.MainActivity
+```
+
+Run the backend on the host as above. If given the standalone APK separately,
+use its path with `adb install -r` and skip the build. Reapply the mapping
+after reconnecting a device. Release HTTP is permitted only to 127.0.0.1.
+Unlike the debug example, the standalone APK always calls **device port
+8080**. For a backend on host port 18088 map `adb reverse tcp:8080 tcp:18088`.
+To simulate an outage redirect to an unused port with
+`adb reverse tcp:8080 tcp:18089`, force-stop and reopen while still mapped
+to the unused port. Check the cached label **before** saving work. Force-stop
+and reopen again to verify persistence, then restore the actual mapping.
+Never clear app data in the middle of this test.
+
+```bash
+adb shell am force-stop com.example.housekeeping
+adb shell am start -n com.example.housekeeping/.MainActivity
+```
+
+## Design and evaluation limits
+
+This project is a local fixture. H2 is authoritative. A small per-staff
+transaction lock protects accepted IDs across the two write types. The mobile
+database and document files use the app sandbox. Sign-in requires a live
+service and an unsaved draft can be lost on process termination. A blocked
+queue item pauses all later work for that account. The app does not provide
+guaranteed background delivery or automatic rewriting of stale versions.
+
+The standalone APK, recording and screenshots are distributed separately.
+The reference target is an Android 35 x86_64 emulator. A physical phone and
+TalkBack were not verified. AI assistance included implementation, tests,
+debugging, documentation and emulator operation. Independent candidate
+review remains part of the handover.
+
+## Recorded walkthrough
+
+The separate `Housekeeping-demo.mp4` runs 3 min 42 s. It uses the standalone
+APK with captions and omits credential entry. Approximate chapter starts:
+
+| Time | What to look for |
+| --- | --- |
+| 0:00 | Fern checks assignments and filters, then loses API access |
+| 0:21 | Room 204 retains its confirmed status while Cleaning and a photo report are saved |
+| 0:59 | Force-stop and reopen with both requests still queued |
+| 1:29 | Sage sees a separate list and an empty queue |
+| 1:46 | Fern resumes delivery after a lost confirmation, gets a reference and marks 204 ready |
+| 2:18 | A second client changes 201. Compare versions before discarding the stale request |
+| 3:02 | Deny camera access and send a text-only report |
+
+For the replay, compare the service totals before and after retry. The first
+503 comes **after** the commit. Both responses correspond to one status event.
+
+## Before sharing a source snapshot
+
+Run `bash scripts/check-repository.sh` from a Git checkout. It checks the
+staged file list against repository exclusions, verifies required setup
+files and checks staged whitespace. Also review the diff for sensitive
+content inside allowed files. For a clean source snapshot use
+`git archive --format=zip -o ../housekeeping-source.zip HEAD` from the
+repository root after committing the intended changes. The archive contains
+only files from that commit.
+
+## Trace a saved report
+
+Follow a plumbing report for Room 204 while Cleaning is still pending.
+
+1. [Projection](mobile/src/sync/projection.ts) predicts v1 from Pending v0
+   and the queued Cleaning step. [Enqueue](mobile/src/sync/queue.ts) stores
+   the report with expected version 1. The displayed room stays Pending.
+2. The [worker](mobile/src/sync/worker.ts) delivers Cleaning first, then
+   [sends the report](mobile/src/api/issues.ts) with its saved ID.
+3. [RoomService.report](backend/src/main/java/com/example/housekeeping/room/RoomService.java)
+   looks up a previous receipt before checking the current version for a
+   new report. An exact retry can recover the original reference even if
+   the room has since advanced to Ready.
+4. In SQLite, `complete` records the reference and removes the queued item
+   in one transaction. File cleanup follows the commit.
+
+To change the set of issue categories, keep the mobile `categories` list and
+[Issue.Category](backend/src/main/java/com/example/housekeeping/room/Issue.java)
+in sync. Check the form, multipart validation and replay using a new fixture.
+Run the focused checks from the repository root.
+
+```bash
+(cd backend && ./mvnw -q -Dtest=IssueApiTest,RecoveryTest test)
+(cd mobile && npm run typecheck && npm test -- worker photo)
+```

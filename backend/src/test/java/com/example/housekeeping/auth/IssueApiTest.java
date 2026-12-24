@@ -61,4 +61,24 @@ class IssueApiTest {
         assertEquals(1, db.queryForObject("select count(photo) from issue", Integer.class));
         assertEquals(0, db.queryForObject("select version from room where id='r1'", Integer.class));
     }
+
+    @Test
+    void reportsCheckVersionAndShareActionIdsWithStatusUpdates() throws Exception {
+        var bearer = "Bearer " + sessions.issue(new StaffIdentity("staff-001", "fern")).token();
+        http.perform(request("r1", "report", "Lamp", "ELECTRICAL")).andExpect(status().isOk());
+        for (String id : new String[] { "report", "start" }) {
+            http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/rooms/r1/status")
+                    .header("Authorization", bearer).contentType("application/json")
+                    .content("""
+                        {"actionId":"%s","status":"CLEANING","expectedVersion":0}
+                        """.formatted(id)))
+                    .andExpect(id.equals("report") ? status().isConflict() : status().isOk());
+        }
+        http.perform(request("r1", "start", "Lamp", "ELECTRICAL"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACTION_ID_REUSED"));
+        http.perform(request("r1", "stale", "Lamp", "ELECTRICAL"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
+        http.perform(request("r1", "report", "Lamp", "ELECTRICAL")).andExpect(status().isOk());
+        assertEquals(1, db.queryForObject("select count(*) from issue", Integer.class));
+    }
 }
