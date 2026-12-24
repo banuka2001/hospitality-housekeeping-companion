@@ -4,6 +4,7 @@ import { createContext, type PropsWithChildren, useCallback, useContext, useEffe
 import { AppState } from 'react-native';
 
 import { fetchIdentity, isSession, login, revoke, type Session, type Staff } from '../api/auth';
+import { clearRooms } from '../rooms/cache';
 import { api } from '../api/client';
 
 const key = 'housekeeping.session.v1';
@@ -43,6 +44,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setStatus('clearing');
     try {
       await SecureStore.deleteItemAsync(key);
+      clearRooms();
       setStatus('signedOut');
     } catch {
       setStatus('storageError');

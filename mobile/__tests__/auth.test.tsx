@@ -11,6 +11,9 @@ import { api } from '../src/api/client';
 
 jest.mock('@expo-google-fonts/manrope', () => ({ useFonts: () => [true, null] }));
 jest.mock('@expo/vector-icons/MaterialCommunityIcons', () => 'Icon');
+jest.mock('../src/rooms/cache', () => ({
+  clearRooms: jest.fn(), saveRooms: jest.fn(), forgetRoom: jest.fn(), readRooms: jest.fn(),
+}));
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(),
   setItemAsync: jest.fn(),

@@ -1,0 +1,76 @@
+import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+
+import { api } from '../api/client';
+import { isRoom, type Room } from '../api/rooms';
+
+let database: SQLiteDatabase | undefined;
+
+function open() {
+  if (!database) {
+    const db = openDatabaseSync('assignments.db');
+    db.execSync(`
+      CREATE TABLE IF NOT EXISTS assignment_lists_v1 (
+        origin TEXT NOT NULL, staffId TEXT NOT NULL, fetchedAt INTEGER NOT NULL,
+        PRIMARY KEY (origin, staffId)
+      );
+      CREATE TABLE IF NOT EXISTS rooms_v1 (
+        origin TEXT NOT NULL, staffId TEXT NOT NULL, id TEXT NOT NULL,
+        number TEXT NOT NULL, priority TEXT NOT NULL, status TEXT NOT NULL,
+        updatedAt TEXT NOT NULL, version INTEGER NOT NULL, fetchedAt INTEGER NOT NULL,
+        PRIMARY KEY (origin, staffId, id)
+      );
+    `);
+    database = db;
+  }
+  return database;
+}
+
+function scope(staffId: string) {
+  return [api.defaults.baseURL!, staffId];
+}
+
+// Serialize these short, five-room transactions with session changes on the JS thread.
+export function saveRooms(staffId: string, rooms: Room[], detail = false) {
+  const db = open();
+  const owner = scope(staffId);
+  const now = Date.now();
+  db.withTransactionSync(() => {
+    if (!detail) {
+      db.runSync('DELETE FROM rooms_v1 WHERE origin = ? AND staffId = ?', owner);
+      db.runSync('INSERT OR REPLACE INTO assignment_lists_v1 VALUES (?, ?, ?)', [...owner, now]);
+    }
+    for (const room of rooms) {
+      db.runSync(`INSERT OR REPLACE INTO rooms_v1
+        (origin, staffId, id, number, priority, status, updatedAt, version, fetchedAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [...owner, room.id, room.number, room.priority, room.status, room.updatedAt, room.version, now]);
+    }
+  });
+}
+
+export function readRooms(staffId: string, id?: string) {
+  const db = open();
+  const owner = scope(staffId);
+  const query = 'SELECT id, number, priority, status, updatedAt, version, fetchedAt FROM rooms_v1 WHERE origin = ? AND staffId = ?';
+  const rows = id === undefined
+    ? db.getAllSync<Room & { fetchedAt: number }>(query + ' ORDER BY priority, number', owner)
+    : db.getAllSync<Room & { fetchedAt: number }>(query + ' AND id = ?', [...owner, id]);
+  const stamp = id === undefined
+    ? db.getFirstSync<{ fetchedAt: number }>('SELECT fetchedAt FROM assignment_lists_v1 WHERE origin = ? AND staffId = ?', owner)
+    : rows[0];
+  if (!stamp) return;
+  if (!rows.every(isRoom) || !Number.isFinite(stamp.fetchedAt)) throw new Error('Invalid saved data');
+  return { rooms: rows, fetchedAt: stamp.fetchedAt };
+}
+
+export function forgetRoom(staffId: string, id: string) {
+  open().runSync('DELETE FROM rooms_v1 WHERE origin = ? AND staffId = ? AND id = ?', [...scope(staffId), id]);
+}
+
+export function clearRooms() {
+  const db = open();
+  db.withTransactionSync(() => {
+    db.runSync('DELETE FROM rooms_v1');
+    db.runSync('DELETE FROM assignment_lists_v1');
+  });
+}

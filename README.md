@@ -132,3 +132,7 @@ Fern has 204 (High, Pending), 201 (Normal, Cleaning) and 208 (Normal, Ready). Sa
 ```
 
 Restart normally to preserve changes. A server restart invalidates sessions.
+
+## Confirmed room storage
+
+Rebuild Android after installing expo-sqlite. The debug build uses a private app SQLite file named `assignments.db`. A complete list replaces that staff member's rows in one transaction. A successful detail read updates one record. Each row includes the server status time and version. The phone also records its fetch time. Keys include the API origin, staff ID and room ID. Logout removes all saved assignment lists and rooms. For a fresh demo, log out before resetting the server fixtures.
