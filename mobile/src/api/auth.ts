@@ -28,3 +28,7 @@ export async function fetchIdentity(session: Session) {
   const { data } = await api.get<Staff>('/me', authorization(session));
   return data?.staffId === session.staff.staffId && data.username === session.staff.username;
 }
+
+export async function revoke(session: Session) {
+  await api.post('/auth/logout', null, authorization(session));
+}

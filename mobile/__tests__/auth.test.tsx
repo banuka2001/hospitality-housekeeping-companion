@@ -1,4 +1,5 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { Alert } from 'react-native';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import * as SecureStore from 'expo-secure-store';
 
 import RootLayout from '../src/app/_layout';
@@ -91,4 +92,45 @@ test('does not forward stored credentials to another API origin', async () => {
   await openApp();
   expect(await screen.findByText('Sign in')).toBeOnTheScreen();
   expect(get).not.toHaveBeenCalled();
+});
+
+async function confirmLogout() {
+  const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await fireEvent.press(await screen.findByText('Log out'));
+  const buttons = dialog.mock.calls[0][2]!;
+  expect(buttons[0].text).toBe('Stay signed in');
+  await act(async () => buttons[1].onPress?.());
+}
+
+test('offline logout clears storage and prevents an old 401 from removing a newer session', async () => {
+  jest.mocked(SecureStore.getItemAsync).mockResolvedValue(cached);
+  let rejectLate!: (error: unknown) => void;
+  const late = new Promise<never>((_, reject) => { rejectLate = reject; });
+  jest.spyOn(api, 'get').mockRejectedValueOnce(new Error('offline')).mockReturnValueOnce(late);
+  const next = { ...session, token: 'second-test', staff: { username: 'other', staffId: 'second' } };
+  const post = jest.spyOn(api, 'post').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: next });
+  await openApp();
+  await fireEvent.press(await screen.findByText('Retry'));
+  await confirmLogout();
+  expect(await screen.findByText('Welcome back')).toBeOnTheScreen();
+  expect(screen.queryByText(staff.username)).toBeNull();
+  expect(SecureStore.deleteItemAsync).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledWith('/auth/logout', null, { headers: { Authorization: 'Bearer ' + session.token } });
+  await submit();
+  await act(async () => rejectLate(unauthorized));
+  expect(await screen.findByText('other')).toBeOnTheScreen();
+  expect(SecureStore.deleteItemAsync).toHaveBeenCalledTimes(1);
+});
+
+test('cleanup failure keeps the profile hidden and allows a local retry', async () => {
+  jest.mocked(SecureStore.getItemAsync).mockResolvedValue(cached);
+  jest.mocked(SecureStore.deleteItemAsync).mockRejectedValueOnce(new Error('storage'));
+  jest.spyOn(api, 'get').mockResolvedValue({ data: staff });
+  jest.spyOn(api, 'post').mockResolvedValue({ status: 204 });
+  await openApp();
+  await confirmLogout();
+  expect(screen.queryByText(staff.username)).toBeNull();
+  await fireEvent.press(await screen.findByText('Clear session and retry'));
+  expect(await screen.findByText('Welcome back')).toBeOnTheScreen();
+  expect(SecureStore.deleteItemAsync).toHaveBeenCalledTimes(2);
 });

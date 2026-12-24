@@ -11,11 +11,11 @@ import { colors } from '../ui/theme';
 
 export function SessionRoutes() {
   const { status, staff, retryStorage } = useSession();
-  if (status === 'restoring') {
+  if (status === 'restoring' || status === 'clearing') {
     return (
       <StaffScreen>
         <ActivityIndicator color={colors.fern} />
-        <Text style={common.body}>Restoring your session…</Text>
+        <Text style={common.body}>{status === 'clearing' ? 'Signing out…' : 'Restoring your session…'}</Text>
       </StaffScreen>
     );
   }

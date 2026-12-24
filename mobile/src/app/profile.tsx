@@ -1,12 +1,18 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useSession } from '../auth/SessionProvider';
 import { common, StaffScreen } from '../ui/StaffScreen';
 import { colors, font } from '../ui/theme';
 
 export default function ProfileScreen() {
-  const { staff, status, recheck } = useSession();
+  const { staff, status, recheck, signOut } = useSession();
   if (!staff) return null;
+  function confirmLogout() {
+    Alert.alert('Log out?', 'You will need to sign in again to view your assignments.', [
+      { text: 'Stay signed in', style: 'cancel' },
+      { text: 'Log out', style: 'destructive', onPress: signOut },
+    ]);
+  }
   return (
     <StaffScreen>
       <Text accessibilityRole="header" style={common.title}>My profile</Text>
@@ -23,17 +29,24 @@ export default function ProfileScreen() {
           <Text accessibilityLiveRegion="polite" style={[common.body, styles.warningText]}>
             Saved session. Reconnect to verify your account.
           </Text>
-          <Pressable accessibilityRole="button" onPress={recheck} style={common.button}>
+          <Pressable accessibilityRole="button" onPress={() => void recheck()} style={common.button}>
             <Text style={common.buttonText}>Retry</Text>
           </Pressable>
         </View>
       )}
       <Text style={common.body}>Your room assignments and saved changes belong to your staff account.</Text>
+      <Pressable accessibilityRole="button" onPress={confirmLogout}
+        style={({ pressed }) => [common.button, styles.logout, pressed && styles.pressed]}>
+        <Text style={[common.buttonText, styles.logoutText]}>Log out</Text>
+      </Pressable>
     </StaffScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  logout: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.error },
+  pressed: { backgroundColor: colors.errorSurface },
+  logoutText: { color: colors.error },
   avatar: { alignSelf: 'center', backgroundColor: colors.sage, padding: 16, minWidth: 72, borderRadius: 48 },
   name: { color: colors.primary, textAlign: 'center', fontFamily: font.bold, fontSize: 22 },
   warning: { backgroundColor: colors.cautionSurface },

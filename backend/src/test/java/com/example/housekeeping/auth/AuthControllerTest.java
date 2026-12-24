@@ -73,6 +73,19 @@ class AuthControllerTest {
     }
 
     @Test
+    void logoutRevokesOnlyThePresentedToken() throws Exception {
+        String first = login("fern", "FernDemo-01", "staff-001");
+        String other = login("fern", "FernDemo-01", "staff-001");
+        http.perform(post("/auth/logout")).andExpect(status().isUnauthorized());
+        http.perform(post("/auth/logout").header("Authorization", "Bearer " + first))
+                .andExpect(status().isNoContent());
+        http.perform(get("/me").header("Authorization", "Bearer " + first))
+                .andExpect(status().isUnauthorized());
+        http.perform(get("/me").header("Authorization", "Bearer " + other))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.staffId").value("staff-001"));
+    }
+
+    @Test
     void expiresAtTheSessionDeadline() {
         Clock clock = mock(Clock.class);
         when(clock.instant()).thenReturn(Instant.EPOCH);

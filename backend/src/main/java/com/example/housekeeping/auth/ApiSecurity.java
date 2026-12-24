@@ -24,6 +24,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
 class ApiSecurity {
+    static final String BEARER = "Bearer ";
+
     @Bean
     Clock clock() {
         return Clock.systemUTC();
@@ -58,8 +60,8 @@ class ApiSecurity {
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                         FilterChain chain) throws ServletException, IOException {
             String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-            if (header != null && header.startsWith("Bearer ")) {
-                sessions.resolve(header.substring(7)).ifPresent(staff -> {
+            if (header != null && header.startsWith(BEARER)) {
+                sessions.resolve(header.substring(BEARER.length())).ifPresent(staff -> {
                     var authentication = UsernamePasswordAuthenticationToken.authenticated(
                             staff, null, List.of(new SimpleGrantedAuthority("ROLE_STAFF")));
                     SecurityContextHolder.getContext().setAuthentication(authentication);

@@ -80,12 +80,19 @@ This starts the server and replaces the usernames and password hashes for the tw
 | GET /health | Public H2 readiness check |
 | POST /auth/login | Send JSON with username and password. Returns token, expiresAt (UTC) and staff (staffId and username). Missing fields return 400. Incorrect credentials return 401. |
 | GET /me | Requires an Authorization header with the Bearer scheme and the issued token. Returns the authenticated staff identity. |
+| POST /auth/logout | Send the same Bearer header. Returns 204 and revokes only this session. |
 
 Each random token lasts eight hours. The server keeps sessions in memory, so restarting it invalidates them. Protected requests with missing, invalid or expired credentials return 401. Use the tests to exercise the exchange without copying tokens to terminal history. This loopback fixture uses HTTP for Android development. Keep it local and use only the public demo accounts.
 
 ## Session restoration
 
 First sign-in requires the local service. Expo SecureStore holds the issued session and its API origin. The app checks GET /me on relaunch and when returning to the foreground. An unreachable service allows an unexpired saved identity to appear with a verification warning. Retry when the service is reachable. Expired sessions and rejected credentials require signing in again. There is no offline password check. The profile is the only protected screen until the room dashboard is implemented.
+
+## Log out and switch accounts
+
+In **My profile**, tap **Log out**. Cancel to stay signed in or confirm to hide the profile and remove the saved session. If secure storage fails, use **Clear session and retry** to finish removal. Back and a fresh launch should both keep the profile inaccessible after logout. Sign in as the second staff member and check the ID changes.
+
+Try confirming logout while the service is unreachable. The phone clears its local session independently. If the revocation request cannot reach a running server, the server token can remain valid until expiry or a service restart. No room cache or pending work exists yet.
 
 ## Verify
 
@@ -94,7 +101,7 @@ First sign-in requires the local service. Expo SecureStore holds the issued sess
 (cd mobile && npm run typecheck && npm test && npx expo install --check)
 ```
 
-The backend tests exercise the health probe, demo identities, valid and invalid password checks, startup and reset behavior. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The mobile tests cover the development probe, protected navigation, sign-in errors, secure storage and restoration. The Android check above covers actual networking.
+The backend tests exercise the health probe, demo identities, valid and invalid password checks, startup, reset, authentication, expiry and revocation. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The mobile tests cover the development probe, protected navigation, sign-in errors, secure storage, restoration, logout and late responses after switching accounts. The Android check above covers actual networking.
 
 For a separate build and installation on a running x86_64 emulator, run these from `mobile/` after `npm ci`. The generated `android/` directory is local. Keep durable configuration in `app.json`.
 

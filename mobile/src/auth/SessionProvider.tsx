@@ -3,18 +3,19 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchIdentity, isSession, login, type Session, type Staff } from '../api/auth';
+import { fetchIdentity, isSession, login, revoke, type Session, type Staff } from '../api/auth';
 import { api } from '../api/client';
 
 const key = 'housekeeping.session.v1';
 const expired = 'Your session expired. Sign in again.';
 
-type Status = 'restoring' | 'signedOut' | 'verified' | 'unverified' | 'storageError';
+type Status = 'restoring' | 'clearing' | 'signedOut' | 'verified' | 'unverified' | 'storageError';
 type Auth = {
   status: Status;
   staff: Staff | null;
   notice: string;
   signIn: (username: string, password: string) => Promise<string | null>;
+  signOut: () => void;
   recheck: () => Promise<void>;
   retryStorage: () => void;
 };
@@ -36,7 +37,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const clearSession = useCallback(async (message: string) => {
     current.current = null;
     setNotice(message);
-    setStatus('restoring');
+    setStatus('clearing');
     try {
       await SecureStore.deleteItemAsync(key);
       setStatus('signedOut');
@@ -44,6 +45,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
       setStatus('storageError');
     }
   }, []);
+
+  function signOut() {
+    const session = current.current;
+    if (!session) return;
+    void clearSession('');
+    // Remote revocation is best effort. Local logout must also work offline.
+    void revoke(session).catch(() => undefined);
+  }
 
   const recheck = useCallback(async () => {
     const session = current.current;
@@ -112,6 +121,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       try {
         await SecureStore.setItemAsync(key, JSON.stringify({ origin: api.defaults.baseURL, session }));
       } catch {
+        void revoke(session).catch(() => undefined);
         return 'Could not save your session securely. Please try again.';
       }
       current.current = session;
@@ -130,7 +140,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   return (
     <SessionContext.Provider value={{
       status, notice, staff: active ? current.current?.staff ?? null : null,
-      signIn, recheck, retryStorage: () => void clearSession('Please sign in again.'),
+      signIn, signOut, recheck, retryStorage: () => void clearSession('Please sign in again.'),
     }}>
       {children}
     </SessionContext.Provider>

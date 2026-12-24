@@ -47,4 +47,8 @@ class DemoSessions {
                 .filter(session -> clock.instant().isBefore(session.expiresAt()))
                 .map(Session::staff);
     }
+
+    void revoke(String token) {
+        active.remove(token);
+    }
 }

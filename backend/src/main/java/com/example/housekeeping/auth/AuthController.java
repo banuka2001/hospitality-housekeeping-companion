@@ -2,12 +2,14 @@ package com.example.housekeeping.auth;
 
 import com.example.housekeeping.staff.StaffRepository;
 import java.nio.charset.StandardCharsets;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -47,5 +49,12 @@ class AuthController {
     @GetMapping("/me")
     StaffIdentity me(@AuthenticationPrincipal StaffIdentity identity) {
         return identity;
+    }
+
+    @PostMapping("/auth/logout")
+    ResponseEntity<Void> logout(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        // The filter has already authenticated this exact header.
+        sessions.revoke(authorization.substring(ApiSecurity.BEARER.length()));
+        return ResponseEntity.noContent().build();
     }
 }
