@@ -218,3 +218,42 @@ in Sync until logout. Read-only event checks after stopping the server:
 SELECT room_id, expected_version, issue_reference, OCTET_LENGTH(photo) FROM issue;
 SELECT staff_id, action_id, COUNT(*) FROM issue GROUP BY staff_id, action_id;
 ```
+
+## Reproducible failure controls
+
+Use a disposable local database and an isolated test emulator. For a **new**
+run only, clear the test installation in Android settings (erases all work).
+Stop any previous backend. From `backend/` run the following. Reset flags
+delete the previous demo results. Omit both for a normal restart.
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments="--spring.profiles.active=demo --reset-demo-staff --reset-demo-rooms"
+```
+
+The demo profile consumes a local marker on a protected write. In a second
+terminal from `backend/`, use **one** of these before an action.
+
+| Command | Expected observation |
+| --- | --- |
+| `touch data/fail-next` | One 503 before processing, then retry |
+| `touch data/lose-next` | Success committed but receipt replaced by 503, retry returns the original result |
+| `touch data/expire-next` | Session revoked, 401, same account must sign back in |
+
+The backend console prints HTTP status and committed totals. Use a clean run
+to compare counts and inspect H2 for individual IDs. A simulated 503 after
+commit tests lost confirmation. Test an actual connection failure separately
+with the port mapping above. No marker files or demo routes are needed in
+normal use. Unconsumed markers remain for the next demo run.
+
+### Recovery checks performed
+
+On an Android 35 emulator with an isolated fixture, a queued status and issue
+survived process death. Logging out offline removed the three cached rooms.
+The second staff member saw two assignments and an empty Sync screen. The
+original owner resumed both actions. The simulated lost confirmation showed
+one status event before and after replay, then one issue. In a separate
+write, session expiry and a pre-commit failure preserved the same ID through
+reauthentication and successful delivery. Reproduce the service checks with
+`./mvnw -Dtest=RecoveryTest,RoomAccessTest,IssueApiTest test` from backend.
+These checks use fictional local data. App sandboxing and owner-scoped queries
+do not provide separate encryption for each owner's files.

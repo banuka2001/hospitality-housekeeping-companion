@@ -7,6 +7,7 @@ import type { StatusAction } from '../api/rooms';
 import { open, scope, writeRoom } from '../rooms/cache';
 
 export type Payload = Report | { type: 'status'; status: StatusAction['status'] };
+
 export type Item = {
   sequence: number;
   staffId: string;
@@ -15,7 +16,7 @@ export type Item = {
   expectedVersion: number;
   createdAt: number;
   payload: Payload;
-  state: 'pending' | 'sending' | 'retry' | 'conflict' | 'failed';
+  state: 'pending' | 'sending' | 'retry' | 'conflict' | 'failed' | 'denied';
   attempts: number;
   problem: string | null;
 };

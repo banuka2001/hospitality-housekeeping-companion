@@ -2,7 +2,7 @@ import type { Room, StatusAction } from '../api/rooms';
 import type { Item } from './queue';
 
 export function blocked(item: Item) {
-  return item.state === 'conflict' || item.state === 'failed';
+  return item.state === 'conflict' || item.state === 'failed' || item.state === 'denied';
 }
 
 // Derive the next request without modifying the confirmed snapshot or queued versions.

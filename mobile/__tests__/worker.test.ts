@@ -47,7 +47,7 @@ test.each([400, 403, 409])('halts on rejection %i', async code => {
   await worker.run();
   await worker.run();
   expect(patch).toHaveBeenCalledTimes(1);
-  expect(list(owner)[0].state).toBe(code === 409 ? 'conflict' : 'failed');
+  expect(list(owner)[0].state).toBe(code === 409 ? 'conflict' : code === 403 ? 'denied' : 'failed');
 });
 
 test('never acknowledges a reply after sign out', async () => {
