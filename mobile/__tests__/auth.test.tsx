@@ -345,3 +345,23 @@ test('category validation and draft cancellation keep notes until explicit disca
   await act(async () => dialog.mock.calls[0][2]![1].onPress?.());
   expect(await screen.findByText('Start cleaning')).toBeOnTheScreen();
 });
+
+test('Sync tab announces blocked work and opens authorized review without retrying', async () => {
+  const own = { ...session, staff: { ...staff, staffId: 'reviewer' } };
+  const { enqueue } = require('../src/sync/queue');
+  enqueue('reviewer', room, { type: 'status', status: 'CLEANING' });
+  enqueue('reviewer', room, { type: 'status', status: 'READY' });
+  jest.spyOn(api, 'post').mockResolvedValue({ data: own });
+  const newer = { ...room, version: 1, status: 'CLEANING' };
+  jest.spyOn(api, 'get').mockResolvedValueOnce({ data: [newer] }).mockResolvedValue({ data: newer });
+  const patch = jest.spyOn(api, 'patch').mockRejectedValue({ isAxiosError: true, response: { status: 409 } });
+  await openApp();
+  await submit();
+  await fireEvent.press(await screen.findByRole('tab', { name: 'Sync, 2 outstanding, 1 need review' }));
+  expect(await screen.findByText('Waiting for earlier action')).toBeOnTheScreen();
+  expect(screen.queryByText('Sync now')).toBeNull();
+  await fireEvent.press(screen.getByText('Refresh & review'));
+  expect(await screen.findByText(/Expected version 0/)).toBeOnTheScreen();
+  expect(screen.getByText(/Cleaning · Version 1/)).toBeOnTheScreen();
+  expect(patch).toHaveBeenCalledTimes(1);
+});
