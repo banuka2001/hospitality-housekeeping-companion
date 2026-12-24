@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
+@org.springframework.core.annotation.Order(1)
 class DemoStaffInitializer implements ApplicationRunner {
     private final StaffRepository staff;
     private final PasswordEncoder encoder;

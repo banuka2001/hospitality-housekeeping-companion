@@ -122,3 +122,13 @@ npm start -- --localhost --port 8081
 ```
 
 Open **Housekeeping** on the emulator. If Metro cannot load, check port 8081 and the reverse mapping. If the app opens but cannot connect, check the API on port 8080 and the configured host. If the service cannot open the file, check that only one service process is running and the data directory is writable.
+
+## Demo room fixtures
+
+Fern has 204 (High, Pending), 201 (Normal, Cleaning) and 208 (Normal, Ready). Sage has 309 (High, Pending) and 305 (Normal, Inspected). Times are fixed fictional UTC status updates. The service seeds an empty room table after loading staff. To replace the demo room and assignment tables, stop the service, log out on the phone and run once from `backend/`.
+
+```sh
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--reset-demo-rooms
+```
+
+Restart normally to preserve changes. A server restart invalidates sessions.
