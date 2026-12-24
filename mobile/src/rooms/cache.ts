@@ -5,7 +5,7 @@ import { isRoom, type Room } from '../api/rooms';
 
 let database: SQLiteDatabase | undefined;
 
-function open() {
+export function open() {
   if (!database) {
     const db = openDatabaseSync('assignments.db');
     db.execSync(`
@@ -19,13 +19,22 @@ function open() {
         updatedAt TEXT NOT NULL, version INTEGER NOT NULL, fetchedAt INTEGER NOT NULL,
         PRIMARY KEY (origin, staffId, id)
       );
+      CREATE TABLE IF NOT EXISTS outbox_v1 (
+        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+        origin TEXT NOT NULL, staffId TEXT NOT NULL, roomId TEXT NOT NULL,
+        actionId TEXT NOT NULL, expectedVersion INTEGER NOT NULL,
+        createdAt INTEGER NOT NULL, payload TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
+        problem TEXT, UNIQUE(origin, staffId, actionId)
+      );
+      CREATE INDEX IF NOT EXISTS delivery_order ON outbox_v1(origin, staffId, sequence);
     `);
     database = db;
   }
   return database;
 }
 
-function scope(staffId: string) {
+export function scope(staffId: string) {
   return [api.defaults.baseURL!, staffId];
 }
 

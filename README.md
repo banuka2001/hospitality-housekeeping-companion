@@ -157,3 +157,12 @@ To simulate inspection, stop the backend after a room is Ready. From backend run
 ## Online cleaning walkthrough
 
 Rebuild Android with Expo Crypto installed. From the first demo account choose 204, tap Start cleaning and wait for Cleaning before tapping Mark ready. The next step requires inspection. While the response is outstanding, repeated taps are disabled. A rejected command retains the confirmed status for review. Refresh to check the latest assignment after a conflict. If a response is lost, Retry change uses the same identity on this screen. This Phase 3 flow keeps the retry in memory until the durable sync implementation.
+
+## Offline delivery model
+
+The private SQLite database keeps confirmed rooms separate from pending work in
+`outbox_v1`. An increasing sequence orders each API origin and staff member's
+actions even when timestamps tie. Each row stores the original ID, version,
+room, typed payload, device time, delivery state, attempts and safe error text.
+Logging out clears room snapshots and retains unfinished work for the same
+account. Finish or resolve outstanding work before resetting the fixtures.
