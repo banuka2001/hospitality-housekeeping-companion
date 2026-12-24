@@ -244,3 +244,16 @@ to compare counts and inspect H2 for individual IDs. A simulated 503 after
 commit tests lost confirmation. Test an actual connection failure separately
 with the port mapping above. No marker files or demo routes are needed in
 normal use. Unconsumed markers remain for the next demo run.
+
+### Recovery checks performed
+
+On an Android 35 emulator with an isolated fixture, a queued status and issue
+survived process death. Logging out offline removed the three cached rooms.
+The second staff member saw two assignments and an empty Sync screen. The
+original owner resumed both actions. The simulated lost confirmation showed
+one status event before and after replay, then one issue. In a separate
+write, session expiry and a pre-commit failure preserved the same ID through
+reauthentication and successful delivery. Reproduce the service checks with
+`./mvnw -Dtest=RecoveryTest,RoomAccessTest,IssueApiTest test` from backend.
+These checks use fictional local data. App sandboxing and owner-scoped queries
+do not provide separate encryption for each owner's files.
