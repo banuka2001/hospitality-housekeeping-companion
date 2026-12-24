@@ -1,3 +1,4 @@
+import { forgetRoom } from '../rooms/cache';
 import { cleanup, MissingPhoto } from '../issues/files';
 import { sendReport } from '../api/issues';
 import axios from 'axios';
@@ -41,7 +42,10 @@ export function createWorker(session: Session, current: () => boolean, expire: (
           if (!current()) return;
           const code = axios.isAxiosError(error) ? error.response?.status : undefined;
           if (code === 401) return expire();
-          if (error instanceof MissingPhoto) {
+          if (code === 403 || code === 404) {
+            mark(item, 'denied', 'Room unavailable. Check your assignments.');
+            forgetRoom(item.staffId, item.roomId);
+          } else if (error instanceof MissingPhoto) {
             mark(item, 'failed', 'Attachment unavailable. Review and discard before making a new report.');
           } else if (code === 409) mark(item, 'conflict', 'Room changed. Review required.');
           else if (code && code < 500 && code !== 408 && code !== 429) {

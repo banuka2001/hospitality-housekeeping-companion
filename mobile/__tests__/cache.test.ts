@@ -57,3 +57,25 @@ test('guards double taps, retains owner queue on logout and atomically acknowled
   expect(readRooms('a')?.rooms[0].version).toBe(6);
   expect(list('a')).toEqual([second]);
 });
+
+import { receipts } from '../src/sync/queue';
+
+test('logout removes cached assignments and receipts, retains only scoped pending work', () => {
+  saveRooms('first', [room]);
+  enqueue('first', room, { type: 'issue', category: 'OTHER', notes: 'Latch' }, 'accepted');
+  complete(list('first')[0], { reference: 'confirmed' });
+  expect(receipts('first')).toHaveLength(1);
+  enqueue('first', room, { type: 'issue', category: 'PLUMBING', notes: 'Drain' }, 'pending');
+  clearRooms();
+  expect(receipts('first')).toEqual([]);
+  expect(readRooms('first')).toBeUndefined();
+  expect(list('second')).toEqual([]);
+  expect(list('first').map(item => item.actionId)).toEqual(['pending']);
+  const origin = api.defaults.baseURL;
+  try {
+    api.defaults.baseURL = 'https://example.invalid';
+    expect(list('first')).toEqual([]);
+  } finally {
+    api.defaults.baseURL = origin;
+  }
+});

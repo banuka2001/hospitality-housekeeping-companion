@@ -19,10 +19,13 @@ export function useRooms(id?: string) {
   const sequence = useRef(0);
 
   const sync = useSync();
-  const data = snapshots?.map(room => {
+  const data = snapshots?.filter(room => !sync.items.some(item =>
+    item.roomId === room.id && item.state === 'denied'
+  )).map(room => {
     const latest = sync.confirmed[room.id];
     return latest?.version > room.version ? latest : room;
   });
+  const denied = id && snapshots?.length && !data?.length;
   const plan = data?.[0] && project(data[0], sync.items);
 
   function advance() {
@@ -98,5 +101,5 @@ export function useRooms(id?: string) {
     void refresh();
     return () => { sequence.current++; };
   }, [refresh, path, id]);
-  return { data, message: sync.error || message, loading, cached, refresh, advance, plan };
+  return { data, message: denied ? 'Room unavailable. Review saved work in Sync.' : sync.error || message, loading, cached, refresh, advance, plan };
 }
