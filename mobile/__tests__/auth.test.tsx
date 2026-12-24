@@ -326,3 +326,22 @@ test('combined filters keep full confirmed counts and outstanding work visible',
   expect(screen.getByText('1 of 2 ready or inspected')).toBeOnTheScreen();
   expect(screen.getByText(/1 awaiting confirmation/)).toBeOnTheScreen();
 });
+
+test('category validation and draft cancellation keep notes until explicit discard', async () => {
+  const own = { ...session, staff: { ...staff, staffId: 'draft' } };
+  jest.spyOn(api, 'post').mockResolvedValue({ data: own });
+  jest.spyOn(api, 'get').mockResolvedValueOnce({ data: [room] }).mockResolvedValue({ data: room });
+  const dialog = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await openApp();
+  await submit();
+  await fireEvent.press(await screen.findByText('Room 204'));
+  await fireEvent.press(await screen.findByText('Report an issue'));
+  await fireEvent.changeText(await screen.findByLabelText('Notes'), 'Latch');
+  await fireEvent.press(screen.getByText('Submit issue'));
+  expect(screen.getByText('Choose a category.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Cancel'));
+  expect(dialog).toHaveBeenCalledWith('Discard draft?', expect.any(String), expect.any(Array));
+  expect(screen.getByDisplayValue('Latch')).toBeOnTheScreen();
+  await act(async () => dialog.mock.calls[0][2]![1].onPress?.());
+  expect(await screen.findByText('Start cleaning')).toBeOnTheScreen();
+});
