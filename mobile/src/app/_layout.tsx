@@ -1,11 +1,55 @@
+import {
+  Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, useFonts,
+} from '@expo-google-fonts/manrope';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { ActivityIndicator, Pressable, Text } from 'react-native';
+
+import { SessionProvider, useSession } from '../auth/SessionProvider';
+import { common, StaffScreen } from '../ui/StaffScreen';
+import { colors } from '../ui/theme';
+
+export function SessionRoutes() {
+  const { status, staff, retryStorage } = useSession();
+  if (status === 'restoring') {
+    return (
+      <StaffScreen>
+        <ActivityIndicator color={colors.fern} />
+        <Text style={common.body}>Restoring your session…</Text>
+      </StaffScreen>
+    );
+  }
+  if (status === 'storageError') {
+    return (
+      <StaffScreen>
+        <Text style={common.body}>Secure storage is unavailable. Clear the saved session to sign in again.</Text>
+        <Pressable accessibilityRole="button" style={common.button} onPress={retryStorage}>
+          <Text style={common.buttonText}>Clear session and retry</Text>
+        </Pressable>
+      </StaffScreen>
+    );
+  }
+  return (
+    <Stack screenOptions={{ headerShown: false, animation: 'none' }}>
+      <Stack.Protected guard={!staff}>
+        <Stack.Screen name="index" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!staff}>
+        <Stack.Screen name="profile" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold,
+  });
+  if (!loaded && !error) return <ActivityIndicator color={colors.fern} />;
   return (
-    <>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }} />
-    </>
+    <SessionProvider>
+      <StatusBar style="light" />
+      <SessionRoutes />
+    </SessionProvider>
   );
 }

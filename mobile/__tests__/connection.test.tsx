@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { api } from '../src/api/client';
-import ConnectionScreen from '../src/app';
+import ConnectionScreen from '../src/development/ConnectionScreen';
 
 const metrics = {
   frame: { x: 0, y: 0, width: 360, height: 800 },

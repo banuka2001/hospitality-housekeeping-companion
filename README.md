@@ -1,6 +1,6 @@
 # Hospitality Housekeeping Companion
 
-An Android prototype for hotel housekeeping staff. The Expo screen checks connectivity to a local Spring Boot service and its H2 database. The backend now seeds two fictional staff accounts. The login API is available. The sign-in screen, rooms, issues and offline sync are pending.
+An Android prototype for hotel housekeeping staff. Staff can sign in with one of two fictional accounts and view their profile. The Expo app connects to a local Spring Boot service backed by H2. Room assignments, issues and offline work synchronization are pending.
 
 ## Requirements
 
@@ -9,7 +9,7 @@ The setup below uses Linux, JDK 21 (tested with OpenJDK 21.0.13.1), Node.js 26.1
 | Component | Versions used |
 | --- | --- |
 | Service | Maven wrapper 3.3.4, Maven 3.9.11, Spring Boot 3.5.16, Spring Data JPA 3.5.13, Spring Security 6.5.11, H2 2.3.232 |
-| App | Expo 58.1.5, Expo Router 58.1.2, React Native 0.88.2, React 19.3.0, TypeScript 6.0.3, Axios 1.23.0 |
+| App | Expo 58.1.5, Expo Router 58.1.2, React Native 0.88.2, React 19.3.0, TypeScript 6.0.3, Axios 1.23.0, Expo SecureStore 58.0.4 |
 | Android | SDK platform 37.0, build tools 37.0.0 and 36.0.0, NDK 27.1.12297006, CMake 3.22.1, Gradle 9.4.1, Android 35 x86_64 emulator |
 
 Install Android SDK command-line tools and the listed components via the Android SDK manager, including platform tools, emulator and a system image. Set `JAVA_HOME` to your JDK and `ANDROID_HOME` to your actual SDK directory. The following example assumes the SDK is in the default user directory.
@@ -50,7 +50,7 @@ npm ci
 npm run android
 ```
 
-Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. The screen should change from **Checking connection** to **Connected**. Use **Check again** after stopping Spring Boot to see **Connection failed**. Restart the service, wait for the health check to succeed and tap **Retry**.
+Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My profile** with the corresponding username and staff ID. Try an incorrect password first to check the error. If upgrading from Phase 0, rebuild the debug app with the commands above to install SecureStore.
 
 The standard emulator reaches the development computer at `http://10.0.2.2:8080`. To override it, copy `mobile/.env.example` to `mobile/.env.local`, change `EXPO_PUBLIC_API_URL` and restart Metro. This value is visible to the app. Keep credentials out of it. For an authorized USB device, use `adb reverse tcp:8080 tcp:8080` and `http://127.0.0.1:8080`. Without forwarding, that address on Android points back to Android itself. The USB route is an alternative and has not been tested here.
 
@@ -83,6 +83,10 @@ This starts the server and replaces the usernames and password hashes for the tw
 
 Each random token lasts eight hours. The server keeps sessions in memory, so restarting it invalidates them. Protected requests with missing, invalid or expired credentials return 401. Use the tests to exercise the exchange without copying tokens to terminal history. This loopback fixture uses HTTP for Android development. Keep it local and use only the public demo accounts.
 
+## Session restoration
+
+First sign-in requires the local service. Expo SecureStore holds the issued session and its API origin. The app checks GET /me on relaunch and when returning to the foreground. An unreachable service allows an unexpired saved identity to appear with a verification warning. Retry when the service is reachable. Expired sessions and rejected credentials require signing in again. There is no offline password check. The profile is the only protected screen until the room dashboard is implemented.
+
 ## Verify
 
 ```bash
@@ -90,7 +94,7 @@ Each random token lasts eight hours. The server keeps sessions in memory, so res
 (cd mobile && npm run typecheck && npm test && npx expo install --check)
 ```
 
-The backend tests exercise the health probe, demo identities, valid and invalid password checks, startup and reset behavior. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The three UI tests simulate a valid reply, network failure followed by retry, and a malformed reply. The Android check above covers actual networking.
+The backend tests exercise the health probe, demo identities, valid and invalid password checks, startup and reset behavior. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The mobile tests cover the development probe, protected navigation, sign-in errors, secure storage and restoration. The Android check above covers actual networking.
 
 For a separate build and installation on a running x86_64 emulator, run these from `mobile/` after `npm ci`. The generated `android/` directory is local. Keep durable configuration in `app.json`.
 
