@@ -1,6 +1,6 @@
 # Hospitality Housekeeping Companion
 
-An Android prototype for hotel housekeeping staff. The Expo screen checks connectivity to a local Spring Boot service and its H2 database. The backend now seeds two fictional staff accounts. The login endpoint, sign-in screen, rooms, issues and offline sync are pending.
+An Android prototype for hotel housekeeping staff. The Expo screen checks connectivity to a local Spring Boot service and its H2 database. The backend now seeds two fictional staff accounts. The login API is available. The sign-in screen, rooms, issues and offline sync are pending.
 
 ## Requirements
 
@@ -8,7 +8,7 @@ The setup below uses Linux, JDK 21 (tested with OpenJDK 21.0.13.1), Node.js 26.1
 
 | Component | Versions used |
 | --- | --- |
-| Service | Maven wrapper 3.3.4, Maven 3.9.11, Spring Boot 3.5.16, Spring Data JPA 3.5.13, Spring Security Crypto 6.5.11, H2 2.3.232 |
+| Service | Maven wrapper 3.3.4, Maven 3.9.11, Spring Boot 3.5.16, Spring Data JPA 3.5.13, Spring Security 6.5.11, H2 2.3.232 |
 | App | Expo 58.1.5, Expo Router 58.1.2, React Native 0.88.2, React 19.3.0, TypeScript 6.0.3, Axios 1.23.0 |
 | Android | SDK platform 37.0, build tools 37.0.0 and 36.0.0, NDK 27.1.12297006, CMake 3.22.1, Gradle 9.4.1, Android 35 x86_64 emulator |
 
@@ -58,7 +58,7 @@ HTTP is for this local debug setup only. The generated debug manifest allows it.
 
 ## Local demo accounts
 
-These credentials are intentionally public and fictional. Use them only in the local demo. At task 1.1 the backend tests check the credentials. There is no sign-in screen or login API yet.
+These credentials are intentionally public and fictional. Use them only in the local demo. The backend accepts these credentials at the local sign-in endpoint.
 
 | Staff ID | Username | Demo password |
 | --- | --- | --- |
@@ -72,6 +72,16 @@ An ordinary restart preserves a nonempty staff table. To restore the two demo ac
 ```
 
 This starts the server and replaces the usernames and password hashes for the two fixed IDs, recreating missing demo rows. Other IDs are untouched. Omit the flag on later starts. This resets staff only.
+
+## Local API
+
+| Request | Behavior |
+| --- | --- |
+| GET /health | Public H2 readiness check |
+| POST /auth/login | Send JSON with username and password. Returns token, expiresAt (UTC) and staff (staffId and username). Missing fields return 400. Incorrect credentials return 401. |
+| GET /me | Requires an Authorization header with the Bearer scheme and the issued token. Returns the authenticated staff identity. |
+
+Each random token lasts eight hours. The server keeps sessions in memory, so restarting it invalidates them. Protected requests with missing, invalid or expired credentials return 401. Use the tests to exercise the exchange without copying tokens to terminal history. This loopback fixture uses HTTP for Android development. Keep it local and use only the public demo accounts.
 
 ## Verify
 
