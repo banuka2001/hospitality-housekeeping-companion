@@ -1,0 +1,62 @@
+import { clearRooms, forgetRoom, readRooms, saveRooms } from '../src/rooms/cache';
+import { api } from '../src/api/client';
+import type { Room } from '../src/api/rooms';
+
+// Exercise real SQLite constraints and SQL in Jest. Android covers Expo's native bridge.
+jest.mock('expo-sqlite', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  return {
+    openDatabaseSync: () => ({
+      execSync: (sql: string) => db.exec(sql),
+      runSync: (sql: string, args: unknown[] = []) => db.prepare(sql).run(...args),
+      getAllSync: (sql: string, args: unknown[]) => db.prepare(sql).all(...args),
+      getFirstSync: (sql: string, args: unknown[]) => db.prepare(sql).get(...args),
+      withTransactionSync: (work: () => void) => {
+        db.exec('BEGIN');
+        try {
+          work();
+          db.exec('COMMIT');
+        } catch (error) {
+          db.exec('ROLLBACK');
+          throw error;
+        }
+      },
+    }),
+  };
+});
+
+const room: Room = {
+  id: 'r1', number: '204', priority: 'HIGH', status: 'PENDING', version: 4, updatedAt: '2026-12-24T08:00:00Z',
+};
+
+beforeEach(clearRooms);
+
+test('preserves version and time across detail updates and isolates staff and origin', () => {
+  saveRooms('a', [room, { ...room, id: 'r2', number: '205' }]);
+  expect(readRooms('a', 'r1')?.rooms[0]).toMatchObject(room);
+  expect(readRooms('b')).toBeUndefined();
+  expect(readRooms('b', 'r1')).toBeUndefined();
+  saveRooms('a', [{ ...room, status: 'READY', version: 5 }], true);
+  expect(readRooms('a')?.rooms.map(r => r.version)).toEqual([5, 4]);
+  const previous = api.defaults.baseURL;
+  try {
+    api.defaults.baseURL = 'https://example.invalid';
+    expect(readRooms('a')).toBeUndefined();
+  } finally {
+    api.defaults.baseURL = previous;
+  }
+  forgetRoom('a', 'r1');
+  expect(readRooms('a', 'r1')).toBeUndefined();
+  saveRooms('a', []);
+  expect(readRooms('a')?.rooms).toEqual([]);
+  expect(readRooms('a', 'r2')).toBeUndefined();
+  clearRooms();
+  expect(readRooms('a')).toBeUndefined();
+});
+
+test('rolls back a failed replacement', () => {
+  saveRooms('a', [room]);
+  expect(() => saveRooms('a', [{ ...room, number: null } as unknown as Room])).toThrow();
+  expect(readRooms('a')?.rooms[0]).toMatchObject(room);
+});

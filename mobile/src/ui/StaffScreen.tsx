@@ -1,11 +1,11 @@
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { type PropsWithChildren } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, font } from './theme';
 
-export function StaffScreen({ children }: PropsWithChildren) {
+export function StaffScreen({ children, refresh, footer }: PropsWithChildren<{ refresh?: () => void; footer?: React.ReactNode }>) {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
@@ -19,10 +19,12 @@ export function StaffScreen({ children }: PropsWithChildren) {
       </View>
       <SafeAreaView style={styles.body} edges={['bottom']}>
         <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView refreshControl={refresh && <RefreshControl refreshing={false} onRefresh={refresh} />}
+            contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
         </KeyboardAvoidingView>
+        {footer}
       </SafeAreaView>
     </SafeAreaView>
   );

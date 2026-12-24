@@ -40,6 +40,7 @@ class DemoStaffInitializerTest {
     @Test
     void ordinaryStartupPreservesChangesAndExplicitResetRestoresBothAccounts() {
         staff.save(new Staff("staff-001", "renamed", encoder.encode("temporary")));
+        database.update("DELETE FROM assignment WHERE staff_id = ?", "staff-002");
         staff.deleteById("staff-002");
         reloadFromDatabase();
 

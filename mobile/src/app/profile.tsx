@@ -1,6 +1,7 @@
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useSession } from '../auth/SessionProvider';
+import { Navigation } from '../rooms/RoomViews';
 import { common, StaffScreen } from '../ui/StaffScreen';
 import { colors, font } from '../ui/theme';
 
@@ -8,13 +9,13 @@ export default function ProfileScreen() {
   const { staff, status, recheck, signOut } = useSession();
   if (!staff) return null;
   function confirmLogout() {
-    Alert.alert('Log out?', 'You will need to sign in again to view your assignments.', [
+    Alert.alert('Log out?', 'This clears saved rooms from this device. Sign in again to reload them.', [
       { text: 'Stay signed in', style: 'cancel' },
       { text: 'Log out', style: 'destructive', onPress: signOut },
     ]);
   }
   return (
-    <StaffScreen>
+    <StaffScreen footer={<Navigation profile />}>
       <Text accessibilityRole="header" style={common.title}>My profile</Text>
       <View style={common.card}>
         <View style={styles.avatar}>

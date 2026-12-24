@@ -3,3 +3,17 @@ CREATE TABLE IF NOT EXISTS staff (
     username VARCHAR(64) NOT NULL UNIQUE,
     password_hash VARCHAR(100) NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS room (
+    id VARCHAR(32) PRIMARY KEY,
+    room_number VARCHAR(16) NOT NULL UNIQUE,
+    status VARCHAR(16) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    version BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS assignment (
+    room_id VARCHAR(32) PRIMARY KEY REFERENCES room(id),
+    staff_id VARCHAR(32) NOT NULL REFERENCES staff(id),
+    priority VARCHAR(16) NOT NULL
+);

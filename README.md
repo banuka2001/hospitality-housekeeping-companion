@@ -1,6 +1,6 @@
 # Hospitality Housekeeping Companion
 
-An Android prototype for hotel housekeeping staff. Staff can sign in with one of two fictional accounts and view their profile. The Expo app connects to a local Spring Boot service backed by H2. Room assignments, issues and offline work synchronization are pending.
+An Android prototype for hotel housekeeping staff. Staff can sign in with one of two fictional accounts and view their profile. The Expo app connects to a local Spring Boot service backed by H2. Staff can read their assigned rooms. Status changes, issues and offline synchronization are pending.
 
 ## Requirements
 
@@ -50,7 +50,7 @@ npm ci
 npm run android
 ```
 
-Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My profile** with the corresponding username and staff ID. Try an incorrect password first to check the error. If upgrading from Phase 0, rebuild the debug app with the commands above to install SecureStore.
+Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My rooms**. Open Profile to verify the username and staff ID. Try an incorrect password first to check the error. Rebuild after upgrading from a previous phase so the app includes both SecureStore and SQLite.
 
 The standard emulator reaches the development computer at `http://10.0.2.2:8080`. To override it, copy `mobile/.env.example` to `mobile/.env.local`, change `EXPO_PUBLIC_API_URL` and restart Metro. This value is visible to the app. Keep credentials out of it. For an authorized USB device, use `adb reverse tcp:8080 tcp:8080` and `http://127.0.0.1:8080`. Without forwarding, that address on Android points back to Android itself. The USB route is an alternative and has not been tested here.
 
@@ -86,21 +86,21 @@ Each random token lasts eight hours. The server keeps sessions in memory, so res
 
 ## Session restoration
 
-First sign-in requires the local service. Expo SecureStore holds the issued session and its API origin. The app checks GET /me on relaunch and when returning to the foreground. An unreachable service allows an unexpired saved identity to appear with a verification warning. Retry when the service is reachable. Expired sessions and rejected credentials require signing in again. There is no offline password check. The profile is the only protected screen until the room dashboard is implemented.
+First sign-in requires the local service. Expo SecureStore holds the issued session and its API origin. The app checks GET /me on relaunch and when returning to the foreground. An unreachable service allows an unexpired saved identity to appear with a verification warning. Retry when the service is reachable. Expired sessions and rejected credentials require signing in again. There is no offline password check. Rooms, room detail and profile require a session.
 
 ## Log out and switch accounts
 
 In **My profile**, tap **Log out**. Cancel to stay signed in or confirm to hide the profile and remove the saved session. If secure storage fails, use **Clear session and retry** to finish removal. Back and a fresh launch should both keep the profile inaccessible after logout. Sign in as the second staff member and check the ID changes.
 
-Try confirming logout while the service is unreachable. The phone clears its local session independently. If the revocation request cannot reach a running server, the server token can remain valid until expiry or a service restart. No room cache or pending work exists yet.
+Try confirming logout while the service is unreachable. The phone clears its local session independently. If the revocation request cannot reach a running server, the server token can remain valid until expiry or a service restart. There are no queued changes yet.
 
-## Planned room access rules
+## Room access rules
 
-The current API authenticates staff. Room and issue endpoints are still pending. Each operation will use the staff ID from Spring Security. A client-supplied staff ID cannot select another account.
+GET `/me/rooms` returns assignments in priority and room number order. GET `/rooms/{id}` (for example `/rooms/r1`) checks ownership again. Both use the staff ID from Spring Security. Each result contains id, number, priority, status, updatedAt (UTC status time) and version. Status changes and issue reports are planned. A client-supplied staff ID cannot select another account.
 
 - List only rooms assigned to the signed-in staff member. Check the assignment again for details, status changes, issue reports and attachments, including retries.
 - Return 401 for invalid authentication. Give the same 404 for missing and unassigned rooms so another staff member cannot discover them by ID.
-- Scope cached rooms and pending work to the staff ID. Logout must clear private room details. A second user must never see or submit another person's pending work.
+- Saved rooms belong to the signed-in staff member and are removed on logout. Future queued work must also be scoped to its owner. A second user must never see or submit another person's pending work.
 
 ## Verify
 
@@ -109,7 +109,7 @@ The current API authenticates staff. Room and issue endpoints are still pending.
 (cd mobile && npm run typecheck && npm test && npx expo install --check)
 ```
 
-The backend tests exercise the health probe, demo identities, valid and invalid password checks, startup, reset, authentication, expiry and revocation. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The mobile tests cover the development probe, protected navigation, sign-in errors, secure storage, restoration, logout and late responses after switching accounts. The Android check above covers actual networking.
+The backend tests exercise the health probe, demo identities, valid and invalid password checks, startup, reset, authentication, expiry and revocation. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The mobile tests cover the development probe, protected navigation, sign-in errors, secure storage, restoration, logout and late responses after switching accounts. RoomAccessTest checks both identities and direct ID requests. The mobile tests cover filtering, detail, offline restoration, refresh, denial and logout during an unfinished request. The SQLite tests use Node’s built-in SQLite module. Use the Android walkthrough below to check real device storage.
 
 For a separate build and installation on a running x86_64 emulator, run these from `mobile/` after `npm ci`. The generated `android/` directory is local. Keep durable configuration in `app.json`.
 
@@ -122,3 +122,24 @@ npm start -- --localhost --port 8081
 ```
 
 Open **Housekeeping** on the emulator. If Metro cannot load, check port 8081 and the reverse mapping. If the app opens but cannot connect, check the API on port 8080 and the configured host. If the service cannot open the file, check that only one service process is running and the data directory is writable.
+
+## Demo room fixtures
+
+Fern has 204 (High, Pending), 201 (Normal, Cleaning) and 208 (Normal, Ready). Sage has 309 (High, Pending) and 305 (Normal, Inspected). Times are fixed fictional UTC status updates. The service seeds an empty room table after loading staff. To replace the demo room and assignment tables, stop the service, log out on the phone and run once from `backend/`.
+
+```sh
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--reset-demo-rooms
+```
+
+Restart normally to preserve changes. A server restart invalidates sessions.
+
+## Offline room walkthrough
+
+Rebuild Android after installing expo-sqlite. The debug build uses a private app SQLite file named `assignments.db`. A complete list replaces that staff member's rows in one transaction. A successful detail read updates one record. Each row includes the server status time and version. The phone records a separate fetch time. Keys include the API origin, staff ID and room ID. Logout removes all saved assignment lists and rooms. For a fresh demo, log out before resetting the server fixtures.
+
+1. Sign in online with the first demo account. Check the three assignments and open Room 204. **Filter rooms** combines status and priority. Counts at the top cover the full assignment list. Each detail shows the confirmed status and next action in read-only mode.
+2. Keep Metro and the backend process running. Temporarily redirect the API to an unused port using the emulator steps below. Force-stop the app from Android settings and relaunch within the saved session lifetime. Open Room 204 again. Expect a cached label and fetch time. The room timestamp is the last server status update. Assignments may change while disconnected.
+3. Restore API access and press **Try again**. Expect the cached label to disappear after a successful read. A backend restart invalidates tokens and requires a fresh login. A missing local copy requires a connection. An expired or rejected session clears saved rooms. Denied details cannot be opened from cache.
+4. Disconnect the API again. From **Profile**, log out and confirm. Relaunch and expect sign-in. Restore access, use the second demo account and check that only 309 and 305 appear. In the demo, the service keeps sessions in memory. Disconnecting the phone preserves these sessions until expiry.
+
+Automated verification uses `./mvnw verify` from backend and `npm run typecheck` and `npm test` from mobile. For reproducible service outages on the emulator, start Metro with `EXPO_PUBLIC_API_URL=http://127.0.0.1:18082` and the backend on port 18082 (`./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=18082`). Set `adb reverse tcp:18082 tcp:18082` before login. Point the same mapping at an unused port with `adb reverse tcp:18082 tcp:18083` to simulate failure. Restore the original mapping for recovery. Use a single emulator, leave the Metro port mapped and remove the test mapping afterwards with `adb reverse --remove tcp:18082`.

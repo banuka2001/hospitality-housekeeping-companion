@@ -4,6 +4,7 @@ import { createContext, type PropsWithChildren, useCallback, useContext, useEffe
 import { AppState } from 'react-native';
 
 import { fetchIdentity, isSession, login, revoke, type Session, type Staff } from '../api/auth';
+import { clearRooms } from '../rooms/cache';
 import { api } from '../api/client';
 
 const key = 'housekeeping.session.v1';
@@ -13,6 +14,9 @@ type Status = 'restoring' | 'clearing' | 'signedOut' | 'verified' | 'unverified'
 type Auth = {
   status: Status;
   staff: Staff | null;
+  session: Session | null;
+  isCurrent: (session: Session) => boolean;
+  expire: (session: Session) => void;
   notice: string;
   signIn: (username: string, password: string) => Promise<string | null>;
   signOut: () => void;
@@ -40,6 +44,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setStatus('clearing');
     try {
       await SecureStore.deleteItemAsync(key);
+      clearRooms();
       setStatus('signedOut');
     } catch {
       setStatus('storageError');
@@ -96,6 +101,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
     };
   }, [clearSession, recheck]);
 
+  const isCurrent = useCallback((session: Session) => current.current === session, []);
+  const expire = useCallback((session: Session) => {
+    if (isCurrent(session)) void clearSession(expired);
+  }, [clearSession, isCurrent]);
+
   const active = status === 'verified' || status === 'unverified';
   useEffect(() => {
     const session = current.current;
@@ -139,6 +149,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   return (
     <SessionContext.Provider value={{
+      session: active ? current.current : null, isCurrent, expire,
       status, notice, staff: active ? current.current?.staff ?? null : null,
       signIn, signOut, recheck, retryStorage: () => void clearSession('Please sign in again.'),
     }}>

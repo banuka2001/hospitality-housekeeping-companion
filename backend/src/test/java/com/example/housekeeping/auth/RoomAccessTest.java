@@ -1,0 +1,52 @@
+package com.example.housekeeping.auth;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:authtest")
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
+class RoomAccessTest {
+    @Autowired MockMvc http;
+    @Autowired DemoSessions sessions;
+
+    @Test
+    void scopesBothListsAndRechecksOwnershipOnEveryDetail() throws Exception {
+        String a = "Bearer " + sessions.issue(new StaffIdentity("staff-001", "fern")).token();
+        String b = "Bearer " + sessions.issue(new StaffIdentity("staff-002", "sage")).token();
+        http.perform(get("/me/rooms").param("staffId", "staff-002").header("Authorization", a))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.contains("r1", "r2", "r3")))
+                .andExpect(jsonPath("$[0].staff").doesNotExist());
+        http.perform(get("/me/rooms").header("Authorization", b))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.contains("r5", "r4")));
+        http.perform(get("/rooms/r1").header("Authorization", a))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"id":"r1","number":"204","priority":"HIGH","status":"PENDING",
+                         "updatedAt":"2026-12-24T08:00:00Z","version":0}
+                        """, org.springframework.test.json.JsonCompareMode.STRICT));
+        http.perform(get("/rooms/r4").header("Authorization", b))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.number").value("305"));
+        for (String id : new String[]{"r1", "unknown"}) {
+            http.perform(get("/rooms/{id}", id).header("Authorization", b))
+                    .andExpect(status().isNotFound()).andExpect(content().string(""));
+        }
+        http.perform(get("/rooms/r5").header("Authorization", a)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void requiresValidSessionForBothReads() throws Exception {
+        for (String path : new String[]{"/me/rooms", "/rooms/r1"}) {
+            http.perform(get(path)).andExpect(status().isUnauthorized());
+            http.perform(get(path).header("Authorization", "Bearer invalid")).andExpect(status().isUnauthorized());
+        }
+    }
+}
