@@ -257,3 +257,18 @@ reauthentication and successful delivery. Reproduce the service checks with
 `./mvnw -Dtest=RecoveryTest,RoomAccessTest,IssueApiTest test` from backend.
 These checks use fictional local data. App sandboxing and owner-scoped queries
 do not provide separate encryption for each owner's files.
+
+## Fresh checkout verification
+
+Use a clean directory with only the repository contents. Ensure the service
+port is free and the test database is disposable. From the repository root:
+
+```bash
+(cd backend && ./mvnw -q verify)
+(cd mobile && npm ci && npm run typecheck && npm test && npx expo install --check)
+```
+
+Start the demo profile as described above. Check `curl -fsS http://127.0.0.1:8080/health`
+for UP. Sign in after a fresh seed or explicit reset to check three assignments
+for Fern and two for Sage. Use the same API origin throughout one test.
+Neither the assessment nor any local development notes are needed to run it.
