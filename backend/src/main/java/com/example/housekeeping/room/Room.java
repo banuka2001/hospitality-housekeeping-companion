@@ -26,6 +26,20 @@ class Room {
         this.updatedAt = updatedAt;
     }
 
+    void transition(Status target, boolean inspectionFixture) {
+        Status allowed = switch (status) {
+            case PENDING -> Status.CLEANING;
+            case CLEANING -> Status.READY;
+            case READY -> Status.INSPECTED;
+            case INSPECTED -> null;
+        };
+        if (target == null || target != allowed || inspectionFixture != (target == Status.INSPECTED)) {
+            throw new IllegalArgumentException("INVALID_TRANSITION");
+        }
+        status = target;
+        updatedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+    }
+
     String id() { return id; }
     String number() { return roomNumber; }
     Status status() { return status; }
