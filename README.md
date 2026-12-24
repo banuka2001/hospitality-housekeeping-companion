@@ -366,3 +366,29 @@ content inside allowed files. For a clean source snapshot use
 `git archive --format=zip -o ../housekeeping-source.zip HEAD` from the
 repository root after committing the intended changes. The archive contains
 only files from that commit.
+
+## Trace a saved report
+
+Follow a plumbing report for Room 204 while Cleaning is still pending.
+
+1. [Projection](mobile/src/sync/projection.ts) predicts v1 from Pending v0
+   and the queued Cleaning step. [Enqueue](mobile/src/sync/queue.ts) stores
+   the report with expected version 1. The displayed room stays Pending.
+2. The [worker](mobile/src/sync/worker.ts) delivers Cleaning first, then
+   [sends the report](mobile/src/api/issues.ts) with its saved ID.
+3. [RoomService.report](backend/src/main/java/com/example/housekeeping/room/RoomService.java)
+   looks up a previous receipt before checking the current version for a
+   new report. An exact retry can recover the original reference even if
+   the room has since advanced to Ready.
+4. In SQLite, `complete` records the reference and removes the queued item
+   in one transaction. File cleanup follows the commit.
+
+To change the set of issue categories, keep the mobile `categories` list and
+[Issue.Category](backend/src/main/java/com/example/housekeeping/room/Issue.java)
+in sync. Check the form, multipart validation and replay using a new fixture.
+Run the focused checks from the repository root.
+
+```bash
+(cd backend && ./mvnw -q -Dtest=IssueApiTest,RecoveryTest test)
+(cd mobile && npm run typecheck && npm test -- worker photo)
+```
