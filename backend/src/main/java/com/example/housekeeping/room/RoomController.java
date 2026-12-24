@@ -1,0 +1,30 @@
+package com.example.housekeeping.room;
+
+import java.util.List;
+
+import com.example.housekeeping.auth.StaffIdentity;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class RoomController {
+    private final RoomService rooms;
+
+    RoomController(RoomService rooms) {
+        this.rooms = rooms;
+    }
+
+    @GetMapping("/me/rooms")
+    List<RoomService.Snapshot> list(@AuthenticationPrincipal StaffIdentity staff) {
+        return rooms.list(staff.staffId());
+    }
+
+    @GetMapping("/rooms/{id}")
+    ResponseEntity<RoomService.Snapshot> detail(@AuthenticationPrincipal StaffIdentity staff,
+                                                 @PathVariable String id) {
+        return ResponseEntity.of(rooms.detail(staff.staffId(), id));
+    }
+}

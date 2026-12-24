@@ -1,6 +1,6 @@
 # Hospitality Housekeeping Companion
 
-An Android prototype for hotel housekeeping staff. Staff can sign in with one of two fictional accounts and view their profile. The Expo app connects to a local Spring Boot service backed by H2. Room assignments, issues and offline work synchronization are pending.
+An Android prototype for hotel housekeeping staff. Staff can sign in with one of two fictional accounts and view their profile. The Expo app connects to a local Spring Boot service backed by H2. Staff can read their assigned rooms. Status changes, issues and offline synchronization are pending.
 
 ## Requirements
 
@@ -94,9 +94,9 @@ In **My profile**, tap **Log out**. Cancel to stay signed in or confirm to hide 
 
 Try confirming logout while the service is unreachable. The phone clears its local session independently. If the revocation request cannot reach a running server, the server token can remain valid until expiry or a service restart. No room cache or pending work exists yet.
 
-## Planned room access rules
+## Room access rules
 
-The current API authenticates staff. Room and issue endpoints are still pending. Each operation will use the staff ID from Spring Security. A client-supplied staff ID cannot select another account.
+GET `/me/rooms` returns assignments in priority and room number order. GET `/rooms/{id}` (for example `/rooms/r1`) checks ownership again. Both use the staff ID from Spring Security. Each result contains id, number, priority, status, updatedAt (UTC status time) and version. Status changes and issue reports are planned. A client-supplied staff ID cannot select another account.
 
 - List only rooms assigned to the signed-in staff member. Check the assignment again for details, status changes, issue reports and attachments, including retries.
 - Return 401 for invalid authentication. Give the same 404 for missing and unassigned rooms so another staff member cannot discover them by ID.
