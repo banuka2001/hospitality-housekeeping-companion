@@ -21,6 +21,17 @@ function RoomDetail({ id }: { id: string }) {
       </Pressable>
       <Feedback {...{ loading, message, refresh }} />
       {data?.[0] && <View style={common.card}><RoomInfo cached={cached} detail room={data[0]} /></View>}
+      {data?.[0] && plan && <Pressable accessibilityRole="button" style={common.card}
+        onPress={() => router.push({ pathname: '/report/[id]', params: { id } })}>
+        <Text style={common.body}>Report an issue</Text>
+      </Pressable>}
+      {plan?.next && data?.[0]?.status !== plan.status &&
+        <Text style={common.body}>The next step waits for your earlier cleaning request.</Text>}
+      {plan?.next && (
+        <Pressable accessibilityRole="button" disabled={loading} onPress={advance} style={common.button}>
+          <Text style={common.buttonText}>{plan.next === 'CLEANING' ? 'Start cleaning' : 'Mark ready'}</Text>
+        </Pressable>
+      )}
       {items[0]?.roomId === id && items[0].state === 'retry' && (
         <Pressable accessibilityRole="button" onPress={sync} style={common.button}>
           <Text style={common.buttonText}>Retry change</Text>
@@ -30,15 +41,6 @@ function RoomDetail({ id }: { id: string }) {
         <Pressable accessibilityRole="button" style={common.card} onPress={() => router.push('/synchronization')}>
           <Text style={common.body}>View synchronization</Text>
         </Pressable>}
-      {plan?.next && (
-        <Pressable accessibilityRole="button" disabled={loading} onPress={advance} style={common.button}>
-          <Text style={common.buttonText}>{plan.next === 'CLEANING' ? 'Start cleaning' : 'Mark ready'}</Text>
-        </Pressable>
-      )}
-      {data?.[0] && plan && <Pressable accessibilityRole="button" style={common.card}
-        onPress={() => router.push({ pathname: '/report/[id]', params: { id } })}>
-        <Text style={common.body}>Report an issue</Text>
-      </Pressable>}
     </StaffScreen>
   );
 }

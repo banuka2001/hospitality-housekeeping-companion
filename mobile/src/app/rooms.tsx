@@ -1,3 +1,6 @@
+import { useSync } from '../sync/SyncProvider';
+import { blocked } from '../sync/projection';
+import { colors } from '../ui/theme';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -24,18 +27,33 @@ function Choices({ title, values, selected, choose }: {
 
 export default function Rooms() {
   const { data, cached, loading, message, refresh } = useRooms();
+  const { items } = useSync();
+  const attention = items.filter(blocked).length;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
   const visible = data?.filter(room => (!status || room.status === status) && (!priority || room.priority === priority));
-  const ready = data?.filter(room => room.status === 'READY' || room.status === 'INSPECTED').length;
+  const ready = data?.filter(room => room.status === 'READY' || room.status === 'INSPECTED').length ?? 0;
   return (
     <StaffScreen footer={<Navigation />} refresh={refresh}>
       <Text accessibilityRole="header" style={common.title}>My rooms</Text>
       <Feedback {...{ loading, message, refresh }} />
+      {items.length > 0 && <Pressable accessibilityRole="button" style={common.card}
+        onPress={() => router.navigate('/synchronization')}>
+        <Text style={attention ? common.error : styles.warning}>
+          {items.length} awaiting confirmation · {attention} need review
+        </Text>
+        <Text style={styles.heading}>View sync queue</Text>
+      </Pressable>}
       {data && visible && <>
         <View style={common.card}>
+          <Text style={common.body}>{cached ? 'Cached' : 'Confirmed'} · All assignments</Text>
           <Text style={styles.heading}>{data.length} assigned · {data.filter(room => room.status === 'CLEANING').length} cleaning</Text>
+          {data.length > 0 && <View accessible accessibilityRole="progressbar" accessibilityLabel="Ready or inspected"
+            accessibilityValue={{ min: 0, max: data.length, now: ready }}
+            style={{ height: 8, backgroundColor: colors.sage, borderRadius: 4 }}>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.fern, width: `${100 * ready / data.length}%` }} />
+          </View>}
           <Text style={common.body}>{ready} of {data.length} ready or inspected</Text>
         </View>
         {!data.length ? <Text style={common.body}>No rooms assigned</Text> : <>

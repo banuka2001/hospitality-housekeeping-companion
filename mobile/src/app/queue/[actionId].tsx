@@ -12,7 +12,7 @@ import { common, StaffScreen } from '../../ui/StaffScreen';
 
 export default function QueueDetail() {
   const { actionId } = useLocalSearchParams<{ actionId: string }>();
-  const { items } = useSync();
+  const { items, loaded, error } = useSync();
   const item = items.find(row => row.actionId === actionId);
   return (
     <StaffScreen>
@@ -20,7 +20,7 @@ export default function QueueDetail() {
         <Text style={common.buttonText}>Back to sync</Text>
       </Pressable>
       {item ? <Review key={actionId} item={item} /> :
-        <Text style={common.body}>This change is no longer in the queue.</Text>}
+        <Text style={common.body}>{error || (loaded ? 'This change is no longer in the queue.' : 'Loading saved changes…')}</Text>}
     </StaffScreen>
   );
 }

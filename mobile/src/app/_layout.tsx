@@ -32,19 +32,19 @@ export function SessionRoutes() {
   }
   return (
     <SyncProvider key={staff?.staffId}>
-    <Stack screenOptions={{ headerShown: false, animation: 'none' }}>
-      <Stack.Protected guard={!staff}>
-        <Stack.Screen name="index" />
-      </Stack.Protected>
-      <Stack.Protected guard={!!staff}>
-        <Stack.Screen name="rooms" />
-        <Stack.Screen name="room/[id]" />
-        <Stack.Screen name="synchronization" />
-        <Stack.Screen name="queue/[actionId]" />
-        <Stack.Screen name="report/[id]" />
-        <Stack.Screen name="profile" />
-      </Stack.Protected>
-    </Stack>
+      <Stack screenOptions={{ headerShown: false, animation: 'none' }}>
+        <Stack.Protected guard={!staff}>
+          <Stack.Screen name="index" />
+        </Stack.Protected>
+        <Stack.Protected guard={!!staff}>
+          <Stack.Screen name="rooms" />
+          <Stack.Screen name="room/[id]" />
+          <Stack.Screen name="synchronization" />
+          <Stack.Screen name="queue/[actionId]" />
+          <Stack.Screen name="report/[id]" />
+          <Stack.Screen name="profile" />
+        </Stack.Protected>
+      </Stack>
     </SyncProvider>
   );
 }
