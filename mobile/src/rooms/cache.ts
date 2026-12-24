@@ -45,16 +45,24 @@ export function saveRooms(staffId: string, rooms: Room[], detail = false) {
   const now = Date.now();
   db.withTransactionSync(() => {
     if (!detail) {
-      db.runSync('DELETE FROM rooms_v1 WHERE origin = ? AND staffId = ?', owner);
+      const ids = rooms.map(room => room.id);
+      db.runSync(`DELETE FROM rooms_v1 WHERE origin = ? AND staffId = ?
+        AND id NOT IN (${ids.map(() => '?').join(',')})`, [...owner, ...ids]);
       db.runSync('INSERT OR REPLACE INTO assignment_lists_v1 VALUES (?, ?, ?)', [...owner, now]);
     }
-    for (const room of rooms) {
-      db.runSync(`INSERT OR REPLACE INTO rooms_v1
-        (origin, staffId, id, number, priority, status, updatedAt, version, fetchedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [...owner, room.id, room.number, room.priority, room.status, room.updatedAt, room.version, now]);
-    }
+    for (const room of rooms) writeRoom(staffId, room, now);
   });
+}
+
+export function writeRoom(staffId: string, room: Room, now = Date.now()) {
+  open().runSync(`INSERT INTO rooms_v1
+    (origin, staffId, id, number, priority, status, updatedAt, version, fetchedAt)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(origin, staffId, id) DO UPDATE SET
+      number = excluded.number, priority = excluded.priority, status = excluded.status,
+      updatedAt = excluded.updatedAt, version = excluded.version, fetchedAt = excluded.fetchedAt
+    WHERE excluded.version >= rooms_v1.version`,
+    [...scope(staffId), room.id, room.number, room.priority, room.status, room.updatedAt, room.version, now]);
 }
 
 export function readRooms(staffId: string, id?: string) {

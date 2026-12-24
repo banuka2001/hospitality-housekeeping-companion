@@ -1,9 +1,11 @@
-import { randomUUID } from 'expo-crypto';
+import { enqueue } from '../sync/queue';
+import { project } from '../sync/projection';
+import { useSync } from '../sync/SyncProvider';
 import axios from 'axios';
 import { usePathname } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { changeStatus, fetchRooms, type Room, type StatusAction } from '../api/rooms';
+import { fetchRooms, type Room } from '../api/rooms';
 import { useSession } from '../auth/SessionProvider';
 import { clearRooms, forgetRoom, readRooms, saveRooms } from './cache';
 
@@ -16,63 +18,22 @@ export function useRooms(id?: string) {
   const [message, setMessage] = useState('');
   const sequence = useRef(0);
 
-  const pending = useRef<StatusAction | null>(null);
-  const sending = useRef(false);
-  const [saving, setSaving] = useState(false);
-  const [review, setReview] = useState(false);
+  const sync = useSync();
+  const plan = data?.[0] && project(data[0], sync.items);
 
-  async function advance() {
+  function advance() {
     const room = data?.[0];
-    if (!session || !id || !room || sending.current || loading || cached || review) return;
-    if (room.status !== 'PENDING' && room.status !== 'CLEANING') return;
-    const action = pending.current ?? {
-      actionId: randomUUID(), expectedVersion: room.version,
-      status: room.status === 'PENDING' ? 'CLEANING' : 'READY',
-    };
-    pending.current = action;
-    const request = ++sequence.current;
-    const valid = () => isCurrent(session) && request === sequence.current;
-    sending.current = true;
-    setSaving(true);
-    setMessage('');
+    if (!session || !isCurrent(session) || !id || !room || loading || !plan?.next) return;
     try {
-      const result = await changeStatus(session, id, action);
-      if (!valid()) return;
-      pending.current = null;
-      setData([result]);
-      try {
-        saveRooms(session.staff.staffId, [result], true);
-      } catch {
-        setMessage('Confirmed online. Could not save offline.');
-      }
-    } catch (error) {
-      if (!valid()) return;
-      const code = axios.isAxiosError(error) ? error.response?.status : undefined;
-      if (code === 401) return expire(session);
-      if (code === 403 || code === 404) {
-        setData(undefined);
-        try {
-          forgetRoom(session.staff.staffId, id);
-        } catch {
-          setMessage('Room unavailable. Log out to remove saved rooms.');
-          return;
-        }
-        setMessage('Room unavailable. Check your assignments.');
-      } else if (code && code < 500 && code !== 408 && code !== 429) {
-        setReview(true);
-        setMessage(code === 409 ? 'Room changed. Refresh and review before continuing.'
-          : 'Change rejected. Refresh the room to check permitted actions.');
-      } else {
-        setMessage('Change unconfirmed. Retry the same action or refresh.');
-      }
-    } finally {
-      sending.current = false;
-      if (valid()) setSaving(false);
+      enqueue(session.staff.staffId, room, { type: 'status', status: plan.next });
+      sync.reload();
+    } catch {
+      setMessage('Could not save this change. Check saved work and try again.');
     }
   }
 
   const refresh = useCallback(async () => {
-    if (!session || sending.current) return;
+    if (!session) return;
     const request = ++sequence.current;
     const valid = () => isCurrent(session) && request === sequence.current;
     setCached(false);
@@ -82,8 +43,6 @@ export function useRooms(id?: string) {
     try {
       const rooms = await fetchRooms(session, id);
       if (!valid()) return;
-      if (pending.current && rooms[0]?.version !== pending.current.expectedVersion) pending.current = null;
-      setReview(false);
       setData(rooms);
       try {
         saveRooms(session.staff.staffId, rooms, id !== undefined);
@@ -135,5 +94,5 @@ export function useRooms(id?: string) {
     void refresh();
     return () => { sequence.current++; };
   }, [refresh, path, id]);
-  return { data, message, loading, cached, refresh, advance, saving, review, retry: !!pending.current };
+  return { data, message: sync.error || message, loading, cached, refresh, advance, plan };
 }

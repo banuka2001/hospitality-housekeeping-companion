@@ -1,3 +1,4 @@
+import { useSync } from '../sync/SyncProvider';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -51,6 +52,8 @@ const actions = {
 
 export function RoomInfo({ room, cached, detail = false }: { room: Room; cached: boolean; detail?: boolean }) {
   const [backgroundColor, color] = badges[room.status];
+  const { items } = useSync();
+  const changes = items.filter(item => item.roomId === room.id);
   const high = room.priority === 'HIGH';
   return (
     <>
@@ -60,6 +63,11 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
         <Text style={[styles.badge, { backgroundColor, color }]}>{label(room.status)}</Text>
       </View>
       <Text style={common.body}>{cached && 'Cached · '}Last confirmed update · {new Date(room.updatedAt).toLocaleString()}</Text>
+      {changes.map(item => (
+        <Text key={item.actionId} accessibilityLiveRegion="polite" style={styles.warning}>
+          Saved locally · Pending sync · {label(item.payload.status)} requested
+        </Text>
+      ))}
       {detail && <>
         <Text style={styles.heading}>Confirmed status</Text>
         {statuses.map(status => (
@@ -67,9 +75,8 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
             {label(status)}{status === room.status ? ' · Current' : ''}
           </Text>
         ))}
-        <Text style={common.body}>{statuses.indexOf(room.status) < 2 ? 'Next staff action · ' : ''}
-          {actions[room.status]}</Text>
-        {cached && <Text style={common.body}>View only</Text>}
+        {!changes.length && <Text style={common.body}>{statuses.indexOf(room.status) < 2 ? 'Next staff action · ' : ''}
+          {actions[room.status]}</Text>}
       </>}
     </>
   );

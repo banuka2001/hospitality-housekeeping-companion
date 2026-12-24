@@ -60,3 +60,23 @@ test('rolls back a failed replacement', () => {
   expect(() => saveRooms('a', [{ ...room, number: null } as unknown as Room])).toThrow();
   expect(readRooms('a')?.rooms[0]).toMatchObject(room);
 });
+
+import { complete, enqueue, list, mark } from '../src/sync/queue';
+
+test('guards double taps, retains owner queue on logout and atomically acknowledges without regression', () => {
+  enqueue('a', room, { type: 'status', status: 'CLEANING' }, 'one');
+  expect(() => enqueue('a', room, { type: 'status', status: 'CLEANING' }, 'two')).toThrow();
+  enqueue('a', room, { type: 'status', status: 'READY' }, 'two');
+  clearRooms();
+  const [first, second] = list('a');
+  expect(list('b')).toEqual([]);
+  expect(second.expectedVersion).toBe(5);
+  mark(first, 'sending');
+  expect(list('a')[0].attempts).toBe(1);
+  expect(() => complete(first, { ...room, number: null! })).toThrow();
+  expect(list('a')).toHaveLength(2);
+  saveRooms('a', [{ ...room, status: 'READY', version: 6 }]);
+  complete(first, { ...room, status: 'CLEANING', version: 5 });
+  expect(readRooms('a')?.rooms[0].version).toBe(6);
+  expect(list('a')).toEqual([second]);
+});

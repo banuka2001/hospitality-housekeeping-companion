@@ -1,3 +1,4 @@
+import { SyncProvider } from '../sync/SyncProvider';
 import {
   Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, useFonts,
 } from '@expo-google-fonts/manrope';
@@ -30,6 +31,7 @@ export function SessionRoutes() {
     );
   }
   return (
+    <SyncProvider key={staff?.staffId}>
     <Stack screenOptions={{ headerShown: false, animation: 'none' }}>
       <Stack.Protected guard={!staff}>
         <Stack.Screen name="index" />
@@ -40,6 +42,7 @@ export function SessionRoutes() {
         <Stack.Screen name="profile" />
       </Stack.Protected>
     </Stack>
+    </SyncProvider>
   );
 }
 
