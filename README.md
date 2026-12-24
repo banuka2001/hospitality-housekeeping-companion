@@ -1,6 +1,6 @@
 # Hospitality Housekeeping Companion
 
-An Android prototype for hotel housekeeping staff. Phase 0 checks connectivity from an Expo app to a local Spring Boot service and its H2 database. The only screen checks the service and lets you retry. Login, rooms, issues, offline sync and demo accounts are still pending.
+An Android prototype for hotel housekeeping staff. The Expo screen checks connectivity to a local Spring Boot service and its H2 database. The backend now seeds two fictional staff accounts. The login endpoint, sign-in screen, rooms, issues and offline sync are pending.
 
 ## Requirements
 
@@ -8,7 +8,7 @@ The setup below uses Linux, JDK 21 (tested with OpenJDK 21.0.13.1), Node.js 26.1
 
 | Component | Versions used |
 | --- | --- |
-| Service | Maven wrapper 3.3.4, Maven 3.9.11, Spring Boot 3.5.16, Spring Data JPA 3.5.13, H2 2.3.232 |
+| Service | Maven wrapper 3.3.4, Maven 3.9.11, Spring Boot 3.5.16, Spring Data JPA 3.5.13, Spring Security Crypto 6.5.11, H2 2.3.232 |
 | App | Expo 58.1.5, Expo Router 58.1.2, React Native 0.88.2, React 19.3.0, TypeScript 6.0.3, Axios 1.23.0 |
 | Android | SDK platform 37.0, build tools 37.0.0 and 36.0.0, NDK 27.1.12297006, CMake 3.22.1, Gradle 9.4.1, Android 35 x86_64 emulator |
 
@@ -38,7 +38,7 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-The API binds to loopback on port 8080 and creates `backend/data/housekeeping.mv.db`. Run from `backend/` so the relative path stays consistent. No separate database server, global Maven, credentials or seed data are needed for this check.
+The API binds to loopback on port 8080 and creates `backend/data/housekeeping.mv.db`. Run from `backend/` so the relative path stays consistent. The staff fixtures load automatically on an empty staff table. No separate database server or global Maven is needed.
 
 **Terminal 2 · Android app**
 
@@ -56,6 +56,23 @@ The standard emulator reaches the development computer at `http://10.0.2.2:8080`
 
 HTTP is for this local debug setup only. The generated debug manifest allows it. No global release exception is configured. A debug APK requires Metro. A standalone submission build and the hotel's acceptance scenarios are pending.
 
+## Local demo accounts
+
+These credentials are intentionally public and fictional. Use them only in the local demo. At task 1.1 the backend tests check the credentials. There is no sign-in screen or login API yet.
+
+| Staff ID | Username | Demo password |
+| --- | --- | --- |
+| `staff-001` | `fern` | `FernDemo-01` |
+| `staff-002` | `sage` | `SageDemo-02` |
+
+An ordinary restart preserves a nonempty staff table. To restore the two demo accounts, stop the service and run this once from `backend/`.
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--reset-demo-staff
+```
+
+This starts the server and replaces the usernames and password hashes for the two fixed IDs, recreating missing demo rows. Other IDs are untouched. Omit the flag on later starts. This resets staff only.
+
 ## Verify
 
 ```bash
@@ -63,7 +80,7 @@ HTTP is for this local debug setup only. The generated debug manifest allows it.
 (cd mobile && npm run typecheck && npm test && npx expo install --check)
 ```
 
-The two backend tests exercise a real H2 query in memory and a simulated failure. The three UI tests simulate a valid reply, network failure followed by retry, and a malformed reply. The Android check above covers actual networking.
+The backend tests exercise the health probe, demo identities, valid and invalid password checks, startup and reset behavior. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The three UI tests simulate a valid reply, network failure followed by retry, and a malformed reply. The Android check above covers actual networking.
 
 For a separate build and installation on a running x86_64 emulator, run these from `mobile/` after `npm ci`. The generated `android/` directory is local. Keep durable configuration in `app.json`.
 
