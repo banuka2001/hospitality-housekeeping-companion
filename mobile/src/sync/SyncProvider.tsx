@@ -36,10 +36,14 @@ function useDelivery() {
     if (!worker) return;
     sync();
     let connected: boolean | null = null;
-    return NetInfo.addEventListener(state => {
+    const unsubscribe = NetInfo.addEventListener(state => {
       if (state.isConnected && connected === false) sync();
       connected = state.isConnected;
     });
+    return () => {
+      unsubscribe();
+      worker.cancelRetry();
+    };
   }, [worker, sync]);
   return { items, error, sync, confirmed };
 }

@@ -13,9 +13,15 @@ async function deliver(session: Session, item: Item) {
 export function createWorker(session: Session, current: () => boolean, expire: () => void,
   publish: (room?: Room) => void, storageError: () => void) {
   let busy = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function cancelRetry() {
+    clearTimeout(timer);
+  }
 
   async function run() {
     if (busy || !current()) return;
+    cancelRetry();
     busy = true;
     try {
       while (current()) {
@@ -33,7 +39,10 @@ export function createWorker(session: Session, current: () => boolean, expire: (
           if (code === 409) mark(item, 'conflict', 'Room changed. Review required.');
           else if (code && code < 500 && code !== 408 && code !== 429) {
             mark(item, 'failed', 'Change rejected. Review required.');
-          } else mark(item, 'retry', 'Change unconfirmed. Waiting to retry.');
+          } else {
+            mark(item, 'retry', 'Change unconfirmed. Waiting to retry.');
+            timer = setTimeout(run, Math.min(30000, 2000 * 2 ** Math.min(4, item.attempts)));
+          }
           publish();
           return;
         }
@@ -47,5 +56,5 @@ export function createWorker(session: Session, current: () => boolean, expire: (
       busy = false;
     }
   }
-  return { run };
+  return { run, cancelRetry };
 }
