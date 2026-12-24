@@ -58,3 +58,26 @@ test('never acknowledges a reply after sign out', async () => {
   await task;
   expect(list('late')[0].state).toBe('sending');
 });
+
+import { discard } from '../src/sync/queue';
+
+test('discard requires a blocked head and explicit dependent count', async () => {
+  const { worker, patch } = setup('review');
+  enqueue('review', room, { type: 'status', status: 'READY' });
+  enqueue('review', { ...room, id: 'r2' }, { type: 'status', status: 'CLEANING' });
+  expect(() => discard(list('review')[0], 2)).toThrow();
+  patch.mockRejectedValue({ isAxiosError: true, response: { status: 409 } });
+  await worker.run();
+  const [head] = list('review');
+  expect(() => discard(head, 1)).toThrow();
+  discard(head, 2);
+  expect(list('review').map(item => item.roomId)).toEqual(['r2']);
+});
+
+test('401 requests sign-in and retains identity for same-account recovery', async () => {
+  const { worker, patch, expire } = setup('expired');
+  patch.mockRejectedValueOnce({ isAxiosError: true, response: { status: 401 } });
+  await worker.run();
+  expect(expire).toHaveBeenCalledTimes(1);
+  expect(patch.mock.calls[0][1]).toMatchObject({ actionId: list('expired')[0].actionId });
+});

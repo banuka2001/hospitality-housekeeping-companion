@@ -1,4 +1,7 @@
 import '../testing/sqlite';
+import SyncScreen from '../src/app/synchronization';
+import QueueDetail from '../src/app/queue/[actionId]';
+
 jest.mock('@react-native-community/netinfo', () => ({ addEventListener: () => () => {} }));
 import { Alert } from 'react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
@@ -32,7 +35,7 @@ const cached = JSON.stringify({ origin: api.defaults.baseURL, session });
 const unauthorized = { isAxiosError: true, response: { status: 401 } };
 
 async function openApp(initialUrl = '/') {
-  await renderRouter({ _layout: RootLayout, index: LoginScreen, rooms: Rooms, 'room/[id]': Detail, profile: ProfileScreen }, { initialUrl });
+  await renderRouter({ _layout: RootLayout, index: LoginScreen, rooms: Rooms, 'room/[id]': Detail, profile: ProfileScreen, synchronization: SyncScreen, 'queue/[actionId]': QueueDetail }, { initialUrl });
 }
 
 async function submit() {
@@ -95,7 +98,7 @@ test('offline restoration labels a saved identity and a later 401 closes the pro
   await fireEvent.press(await screen.findByText('Profile'));
   await fireEvent.press(await screen.findByText('Retry'));
   expect(get).toHaveBeenCalledWith('/me', { headers: { Authorization: 'Bearer ' + session.token } });
-  expect(await screen.findByText('Your session expired. Sign in again.')).toBeOnTheScreen();
+  expect(await screen.findByText('Your session expired. Sign in again. Saved changes stay with your account.')).toBeOnTheScreen();
   expect(screen.queryByText(staff.username)).toBeNull();
   expect(SecureStore.deleteItemAsync).toHaveBeenCalled();
 });

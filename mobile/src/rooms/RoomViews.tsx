@@ -9,16 +9,16 @@ import { colors, font } from '../ui/theme';
 
 export const label = (value: string) => value[0] + value.slice(1).toLowerCase();
 
-export function Navigation({ profile = false }) {
+export function Navigation({ profile = false, sync = false }) {
   return (
     <View style={styles.nav}>
-      {(['Rooms', 'Profile'] as const).map(item => {
-        const selected = profile === (item === 'Profile');
+      {(['Rooms', 'Sync', 'Profile'] as const).map(item => {
+        const selected = item === (profile ? 'Profile' : sync ? 'Sync' : 'Rooms');
         return (
           <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected }}
             style={[styles.tab, selected && styles.chosen]}
-            onPress={() => router.navigate(item === 'Rooms' ? '/rooms' : '/profile')}>
-            <Icon name={item === 'Rooms' ? 'bed-outline' : 'account-outline'} size={22}
+            onPress={() => router.navigate(item === 'Rooms' ? '/rooms' : item === 'Sync' ? '/synchronization' : '/profile')}>
+            <Icon name={item === 'Rooms' ? 'bed-outline' : item === 'Sync' ? 'sync' : 'account-outline'} size={22}
               color={selected ? colors.forest : colors.card} />
             <Text style={[common.buttonText, selected && styles.ink]}>{item}</Text>
           </Pressable>

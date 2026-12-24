@@ -26,6 +26,10 @@ function RoomDetail({ id }: { id: string }) {
           <Text style={common.buttonText}>Retry change</Text>
         </Pressable>
       )}
+      {items.some(item => item.roomId === id) &&
+        <Pressable accessibilityRole="button" style={common.card} onPress={() => router.push('/synchronization')}>
+          <Text style={common.body}>View synchronization</Text>
+        </Pressable>}
       {plan?.next && (
         <Pressable accessibilityRole="button" disabled={loading} onPress={advance} style={common.button}>
           <Text style={common.buttonText}>{plan.next === 'CLEANING' ? 'Start cleaning' : 'Mark ready'}</Text>

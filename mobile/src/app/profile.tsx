@@ -1,3 +1,4 @@
+import { useSync } from '../sync/SyncProvider';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useSession } from '../auth/SessionProvider';
@@ -7,9 +8,12 @@ import { colors, font } from '../ui/theme';
 
 export default function ProfileScreen() {
   const { staff, status, recheck, signOut } = useSession();
+  const { items } = useSync();
   if (!staff) return null;
   function confirmLogout() {
-    Alert.alert('Log out?', 'This clears saved rooms from this device. Sign in again to reload them.', [
+    Alert.alert('Log out?', 'This clears saved rooms. ' + (items.length
+      ? items.length + ' outstanding. Unconfirmed work stays here for this account and will be checked after sign-in.'
+      : 'Sign in again to reload them.'), [
       { text: 'Stay signed in', style: 'cancel' },
       { text: 'Log out', style: 'destructive', onPress: signOut },
     ]);

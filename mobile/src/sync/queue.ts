@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import type { Room } from '../api/rooms';
-import { project } from './projection';
+import { blocked, project } from './projection';
 import type { StatusAction } from '../api/rooms';
 import { open, scope, writeRoom } from '../rooms/cache';
 
@@ -51,5 +51,25 @@ export function complete(item: Item, room: Room) {
     writeRoom(item.staffId, room);
     db.runSync('DELETE FROM outbox_v1 WHERE origin = ? AND staffId = ? AND actionId = ?',
       [...scope(item.staffId), item.actionId]);
+  });
+}
+
+export function affected(items: Item[], head: Item) {
+  return items.filter(item => item.sequence === head.sequence ||
+    (head.payload.type === 'status' && item.roomId === head.roomId && item.sequence > head.sequence));
+}
+
+export function discard(head: Item, count: number) {
+  const db = open();
+  db.withTransactionSync(() => {
+    const items = list(head.staffId);
+    const rows = affected(items, head);
+    if (items[0]?.actionId !== head.actionId || !blocked(items[0]) || rows.length !== count) {
+      throw new Error('Review changed');
+    }
+    for (const row of rows) {
+      db.runSync('DELETE FROM outbox_v1 WHERE origin = ? AND staffId = ? AND actionId = ?',
+        [...scope(head.staffId), row.actionId]);
+    }
   });
 }
