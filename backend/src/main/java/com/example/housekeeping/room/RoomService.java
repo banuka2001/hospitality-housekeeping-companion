@@ -33,4 +33,23 @@ class RoomService {
     Optional<Snapshot> detail(String staffId, String id) {
         return assignments.findByStaffIdAndRoomId(staffId, id).map(Snapshot::from);
     }
+
+    record Change(Room.Status status, Long expectedVersion, String actionId) {
+        Change {
+            if (status == null || expectedVersion == null || expectedVersion < 0
+                    || actionId == null || !actionId.matches("[a-zA-Z0-9_-]{1,64}")) {
+                throw new IllegalArgumentException("INVALID_REQUEST");
+            }
+        }
+    }
+
+    @Transactional
+    Snapshot change(String staffId, String id, Change change) {
+        Assignment assignment = assignments.findByStaffIdAndRoomId(staffId, id)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND));
+        assignment.room().transition(change.status(), false);
+        assignments.flush();
+        return Snapshot.from(assignment);
+    }
 }

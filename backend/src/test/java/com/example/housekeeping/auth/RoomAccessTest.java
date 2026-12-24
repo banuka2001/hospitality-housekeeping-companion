@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:authtest")
@@ -48,5 +49,28 @@ class RoomAccessTest {
             http.perform(get(path)).andExpect(status().isUnauthorized());
             http.perform(get(path).header("Authorization", "Bearer invalid")).andExpect(status().isUnauthorized());
         }
+    }
+
+    private org.springframework.test.web.servlet.ResultActions change(String actor, String id, String payload)
+            throws Exception {
+        String token = sessions.issue(new StaffIdentity(actor, "fixture")).token();
+        return http.perform(patch("/rooms/{id}/status", id).header("Authorization", "Bearer " + token)
+                .contentType("application/json").content(payload));
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void checksActorAndValidatesBeforeChangingState() throws Exception {
+        String start = """
+                {"status":"CLEANING","actionId":"first","expectedVersion":0}
+                """;
+        http.perform(patch("/rooms/r1/status")).andExpect(status().isUnauthorized());
+        change("staff-002", "r1", start).andExpect(status().isNotFound());
+        change("staff-001", "r1", "{}").andExpect(status().isBadRequest());
+        change("staff-002", "r3", start).andExpect(status().isNotFound());
+        change("staff-001", "r3", start.replace("CLEANING", "INSPECTED"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_TRANSITION"));
+        change("staff-001", "r1", start).andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(1)).andExpect(jsonPath("$.status").value("CLEANING"));
     }
 }
