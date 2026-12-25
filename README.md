@@ -265,5 +265,4 @@ On 26 December 2026, all 27 backend tests and 41 mobile tests passed and TypeScr
 - Cached rooms can become stale. Closing the app may lose an unsaved draft. Android background delivery is not guaranteed.
 - Sessions last up to eight hours. Offline logout clears local access, but the server token may remain valid until expiry or service restart. The app uses Android sandbox storage without separate encryption for each account's queued files.
 - The documented Android runs used an emulator. Physical phones, TalkBack and a full contrast audit remain unverified. The [test report](submission/Test-Evidence.pdf) distinguishes the earlier housekeeping checks from the later inspector run.
-
-I used OpenAI Codex to help with implementation, debugging, automated tests, emulator checks and documentation.
+- I used OpenAI Codex to help with implementation, debugging, automated tests, emulator checks and documentation.
