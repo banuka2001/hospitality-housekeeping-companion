@@ -11,7 +11,7 @@ and duplicate prevention.
 | Material | Where to find it |
 | --- | --- |
 | Android app for an x86_64 emulator | [Download the v0.1.0 APK](https://github.com/banuka2001/hospitality-housekeeping-companion/releases/download/v0.1.0/Housekeeping-x86_64.apk) · [Installation instructions](#standalone-android-demo) |
-| Full demonstration (13 min 56 sec) | [Watch on Google Drive](https://drive.google.com/file/d/13hAqUDDB5bFKa_FdJIkwlB8nyr7v1b71/view?usp=sharing) |
+| Full demonstration  | [Watch on Google Drive](https://drive.google.com/file/d/13hAqUDDB5bFKa_FdJIkwlB8nyr7v1b71/view?usp=sharing) |
 | Architecture, navigation, cache and offline queue | [Technical documentation (PDF)](submission/Technical-Documentation.pdf) |
 | Acceptance results, conflict and recovery | [Test evidence (PDF)](submission/Test-Evidence.pdf) · [Run the tests](#verify) |
 | Screenshots | [Browse by workflow](submission/Screenshots) · [View on Google Drive](https://drive.google.com/drive/folders/1f07WZxbGk-q5eIROJHG1siJ_vRP9VfRs?usp=sharing) |
