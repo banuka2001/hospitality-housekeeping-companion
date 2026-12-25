@@ -1,3 +1,4 @@
+import type { Role } from '../api/auth';
 import type { Room, StatusAction } from '../api/rooms';
 import type { Item } from './queue';
 
@@ -6,7 +7,7 @@ export function blocked(item: Item) {
 }
 
 // Derive the next request without modifying the confirmed snapshot or queued versions.
-export function project(room: Room, items: Item[]) {
+export function project(room: Room, items: Item[], role: Role = 'STAFF') {
   let { status, version } = room;
   for (const item of items) {
     if (item.roomId !== room.id) continue;
@@ -18,6 +19,7 @@ export function project(room: Room, items: Item[]) {
     version++;
   }
   const next: StatusAction['status'] | undefined =
+    role === 'INSPECTOR' ? (status === 'READY' ? 'INSPECTED' : undefined) :
     status === 'PENDING' ? 'CLEANING' : status === 'CLEANING' ? 'READY' : undefined;
   return { next, version, status };
 }

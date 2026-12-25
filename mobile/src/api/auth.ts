@@ -1,6 +1,8 @@
 import { api } from './client';
 
-export type Staff = { staffId: string; username: string };
+export type Role = 'STAFF' | 'INSPECTOR';
+// Phase 8 sessions predate roles and can only belong to housekeeping staff.
+export type Staff = { staffId: string; username: string; role?: Role };
 export type Session = { token: string; expiresAt: string; staff: Staff };
 
 export function isSession(value: unknown): value is Session {
@@ -8,6 +10,7 @@ export function isSession(value: unknown): value is Session {
   return typeof session?.token === 'string' && session.token.length > 0
     && typeof session.expiresAt === 'string' && Number.isFinite(Date.parse(session.expiresAt))
     && typeof session.staff?.staffId === 'string' && session.staff.staffId.length > 0
+    && (session.staff.role === undefined || session.staff.role === 'STAFF' || session.staff.role === 'INSPECTOR')
     && typeof session.staff.username === 'string' && session.staff.username.length > 0;
 }
 
@@ -26,7 +29,8 @@ export function authorization(session: Session) {
 
 export async function fetchIdentity(session: Session) {
   const { data } = await api.get<Staff>('/me', authorization(session));
-  return data?.staffId === session.staff.staffId && data.username === session.staff.username;
+  return data?.staffId === session.staff.staffId && data.username === session.staff.username
+    && (data.role ?? 'STAFF') === (session.staff.role ?? 'STAFF');
 }
 
 export async function revoke(session: Session) {

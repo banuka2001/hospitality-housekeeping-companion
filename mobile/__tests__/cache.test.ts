@@ -79,3 +79,15 @@ test('logout removes cached assignments and receipts, retains only scoped pendin
     api.defaults.baseURL = origin;
   }
 });
+
+test('inspection stays with its owner and cannot be queued twice or by a housekeeper', () => {
+  const ready: Room = { ...room, status: 'READY' };
+  const inspection = { type: 'status', status: 'INSPECTED' } as const;
+  expect(() => enqueue('cleaner', ready, inspection, 'denied')).toThrow();
+  expect(() => enqueue('inspector', room, inspection, 'early', 'INSPECTOR')).toThrow();
+  enqueue('inspector', ready, inspection, 'approve', 'INSPECTOR');
+  expect(() => enqueue('inspector', ready, inspection, 'again', 'INSPECTOR')).toThrow();
+  clearRooms();
+  expect(list('cleaner')).toEqual([]);
+  expect(list('inspector')).toMatchObject([{ actionId: 'approve', expectedVersion: 4, payload: inspection }]);
+});

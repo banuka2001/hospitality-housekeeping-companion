@@ -1,3 +1,4 @@
+import { useSession } from '../auth/SessionProvider';
 import { useSync } from '../sync/SyncProvider';
 import { blocked } from '../sync/projection';
 import { colors } from '../ui/theme';
@@ -26,17 +27,18 @@ function Choices({ title, values, selected, choose }: {
 }
 
 export default function Rooms() {
+  const inspector = useSession().staff?.role === 'INSPECTOR';
   const { data, cached, loading, message, refresh } = useRooms();
   const { items } = useSync();
   const attention = items.filter(blocked).length;
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(inspector ? 'READY' : '');
   const [priority, setPriority] = useState('');
   const visible = data?.filter(room => (!status || room.status === status) && (!priority || room.priority === priority));
   const ready = data?.filter(room => room.status === 'READY' || room.status === 'INSPECTED').length ?? 0;
   return (
     <StaffScreen footer={<Navigation />} refresh={refresh}>
-      <Text accessibilityRole="header" style={common.title}>My rooms</Text>
+      <Text accessibilityRole="header" style={common.title}>{inspector ? 'Inspections' : 'My rooms'}</Text>
       <Feedback {...{ loading, message, refresh }} />
       {items.length > 0 && <Pressable accessibilityRole="button" style={common.card}
         onPress={() => router.navigate('/synchronization')}>
@@ -46,7 +48,11 @@ export default function Rooms() {
         <Text style={styles.heading}>View sync queue</Text>
       </Pressable>}
       {data && visible && <>
-        <View style={common.card}>
+        {inspector ? <View style={common.card}>
+          <Text style={common.body}>{cached ? 'Cached' : 'Confirmed'} · Inspections</Text>
+          <Text style={styles.heading}>{data.filter(room => room.status === 'READY').length} awaiting inspection</Text>
+          <Text style={common.body}>{data.filter(room => room.status === 'INSPECTED').length} inspected</Text>
+        </View> : <View style={common.card}>
           <Text style={common.body}>{cached ? 'Cached' : 'Confirmed'} · All assignments</Text>
           <Text style={styles.heading}>{data.length} assigned · {data.filter(room => room.status === 'CLEANING').length} cleaning</Text>
           {data.length > 0 && <View accessible accessibilityRole="progressbar" accessibilityLabel="Ready or inspected"
@@ -55,20 +61,21 @@ export default function Rooms() {
             <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.fern, width: `${100 * ready / data.length}%` }} />
           </View>}
           <Text style={common.body}>{ready} of {data.length} ready or inspected</Text>
-        </View>
-        {!data.length ? <Text style={common.body}>No rooms assigned</Text> : <>
+        </View>}
+        {!data.length ? <Text style={common.body}>{inspector ? 'No rooms awaiting inspection' : 'No rooms assigned'}</Text> : <>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: filtersOpen }}
             style={[styles.chip, styles.chosen]} onPress={() => setFiltersOpen(!filtersOpen)}>
             <Text style={common.body}>{filtersOpen ? 'Hide filters' : 'Filter rooms'}
               {!!status && ' · ' + label(status)}{!!priority && ' · ' + label(priority)}</Text>
           </Pressable>
           {filtersOpen && <>
-            <Choices title="statuses" values={statuses} selected={status} choose={setStatus} />
+            <Choices title="statuses" values={inspector ? ['READY', 'INSPECTED'] : statuses} selected={status} choose={setStatus} />
             <Choices title="priorities" values={priorities} selected={priority} choose={setPriority} />
           </>}
           <Text accessibilityLiveRegion="polite" style={styles.heading}>Showing {visible.length} of {data.length} rooms</Text>
           {!visible.length && <>
-            <Text style={common.body}>No matching rooms</Text>
+            <Text style={common.body}>{inspector && status === 'READY' && !priority
+              ? 'No rooms awaiting inspection' : 'No matching rooms'}</Text>
             <Pressable accessibilityRole="button" style={common.button} onPress={() => {
               setStatus('');
               setPriority('');

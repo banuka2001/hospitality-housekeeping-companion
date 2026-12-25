@@ -365,3 +365,41 @@ test('Sync tab announces blocked work and opens authorized review without retryi
   expect(screen.getByText(/Cleaning · Version 1/)).toBeOnTheScreen();
   expect(patch).toHaveBeenCalledTimes(1);
 });
+
+test('inspector sees ready rooms first and retries inspection without duplicating it', async () => {
+  const inspector = { ...session, staff: { staffId: 'inspection', username: 'example', role: 'INSPECTOR' } };
+  const ready = { ...room, status: 'READY', version: 2 };
+  const done = { ...room, id: 'r4', number: '305', status: 'INSPECTED' };
+  jest.spyOn(api, 'post').mockResolvedValue({ data: inspector });
+  jest.spyOn(api, 'get').mockResolvedValueOnce({ data: [ready, done] }).mockResolvedValue({ data: ready });
+  const patch = jest.spyOn(api, 'patch').mockRejectedValueOnce(offline)
+    .mockResolvedValueOnce({ data: { ...ready, status: 'INSPECTED', version: 3 } });
+  await openApp();
+  await submit();
+  expect(await screen.findByText('Inspections')).toBeOnTheScreen();
+  expect(await screen.findByText('1 awaiting inspection')).toBeOnTheScreen();
+  expect(screen.queryByText('Room 305')).toBeNull();
+  await fireEvent.press(screen.getByText('Room 204'));
+  await fireEvent.press(await screen.findByText('Mark inspected'));
+  expect(await screen.findByText(/unconfirmed/)).toBeOnTheScreen();
+  expect(screen.getByText('Ready · Current')).toBeOnTheScreen();
+  expect(screen.queryByText('Report an issue')).toBeNull();
+  expect(screen.queryByText('Mark inspected')).toBeNull();
+  await fireEvent.press(screen.getByText('Retry change'));
+  expect(await screen.findByText('Status confirmed · Inspected')).toBeOnTheScreen();
+  expect(patch.mock.calls[0]).toEqual(patch.mock.calls[1]);
+  expect(patch.mock.calls[0][1]).toMatchObject({ expectedVersion: 2, status: 'INSPECTED' });
+});
+
+test('housekeeping staff cannot approve a ready room', async () => {
+  const ready = { ...room, status: 'READY' };
+  const cleaner = { ...session, staff: { ...staff, staffId: 'ready-housekeeper', role: 'STAFF' } };
+  jest.spyOn(api, 'post').mockResolvedValue({ data: cleaner });
+  jest.spyOn(api, 'get').mockResolvedValueOnce({ data: [ready] }).mockResolvedValue({ data: ready });
+  await openApp();
+  await submit();
+  await fireEvent.press(await screen.findByText('Room 204'));
+  expect(await screen.findByText('Waiting for authorized inspection')).toBeOnTheScreen();
+  expect(screen.queryByText('Mark inspected')).toBeNull();
+  expect(screen.getByText('Report an issue')).toBeOnTheScreen();
+});
