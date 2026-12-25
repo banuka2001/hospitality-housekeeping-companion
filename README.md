@@ -12,7 +12,7 @@ An Android app for hotel housekeepers and inspectors. Housekeepers see their ass
 | Acceptance tests and recovery evidence | [Test evidence (PDF)](submission/Test-Evidence.pdf) · [Run the tests](#verify) |
 | Screenshots | [Browse by workflow](submission/Screenshots) · [View on Google Drive](https://drive.google.com/drive/folders/1f07WZxbGk-q5eIROJHG1siJ_vRP9VfRs?usp=sharing) |
 
-The full walkthrough exceeds the requested 3–5 minutes. For a quick review of offline recovery and conflict handling, see AC-01 and AC-02 in the test report.
+For a quick review of offline recovery and conflict handling, see AC-01 and AC-02 in the test report.
 
 [Run the app](#run-locally) · [Demo accounts](#local-demo-accounts) · [Room walkthrough](#mobile-inspection-walkthrough) · [Recovery checks](#verify-synchronization) · [Build from source](#build-from-source) · [Limitations](#known-limitations)
 
