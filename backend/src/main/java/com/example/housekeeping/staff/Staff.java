@@ -3,10 +3,18 @@ package com.example.housekeeping.staff;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Entity
 public class Staff {
+    public enum Role { STAFF, INSPECTOR }
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "staff_role", nullable = false)
+    private Role role;
+
     @Id
     @Column(length = 32)
     private String id;
@@ -22,9 +30,18 @@ public class Staff {
     }
 
     Staff(String id, String username, String passwordHash) {
+        this(id, username, passwordHash, Role.STAFF);
+    }
+
+    Staff(String id, String username, String passwordHash, Role role) {
+        this.role = role;
         this.id = id;
         this.username = username;
         this.passwordHash = passwordHash;
+    }
+
+    public Role getRole() {
+        return role;
     }
 
     public String getId() {

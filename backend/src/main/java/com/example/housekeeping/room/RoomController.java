@@ -26,19 +26,19 @@ class RoomController {
 
     @GetMapping("/me/rooms")
     List<RoomService.Snapshot> list(@AuthenticationPrincipal StaffIdentity staff) {
-        return rooms.list(staff.staffId());
+        return rooms.list(staff);
     }
 
     @GetMapping("/rooms/{id}")
     ResponseEntity<RoomService.Snapshot> detail(@AuthenticationPrincipal StaffIdentity staff,
                                                  @PathVariable String id) {
-        return ResponseEntity.of(rooms.detail(staff.staffId(), id));
+        return ResponseEntity.of(rooms.detail(staff, id));
     }
 
     @PatchMapping("/rooms/{id}/status")
     RoomService.Snapshot change(@AuthenticationPrincipal StaffIdentity staff, @PathVariable String id,
                                 @RequestBody RoomService.Change change) {
-        return rooms.change(staff.staffId(), id, change);
+        return rooms.change(staff, id, change);
     }
 
     @PostMapping(value = "/issues", consumes = "multipart/form-data")

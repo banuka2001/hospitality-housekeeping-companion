@@ -28,7 +28,7 @@ class DemoStaffInitializerTest {
         int hashedRows = database.queryForObject(
                 "SELECT COUNT(*) FROM staff WHERE password_hash LIKE '$2%'",
                 Integer.class);
-        assertThat(hashedRows).isEqualTo(2);
+        assertThat(hashedRows).isEqualTo(3);
     }
 
     @Test
@@ -38,15 +38,17 @@ class DemoStaffInitializerTest {
     }
 
     @Test
-    void ordinaryStartupPreservesChangesAndExplicitResetRestoresBothAccounts() {
+    void ordinaryStartupPreservesChangesAndExplicitResetRestoresAllAccounts() {
         staff.save(new Staff("staff-001", "renamed", encoder.encode("temporary")));
         database.update("DELETE FROM assignment WHERE staff_id = ?", "staff-002");
         staff.deleteById("staff-002");
+        staff.deleteById("staff-003");
         reloadFromDatabase();
 
         initializer.run(new DefaultApplicationArguments());
         reloadFromDatabase();
-        assertThat(staff.count()).isEqualTo(1);
+        assertThat(staff.count()).isEqualTo(2);
+        assertThat(staff.findByUsername("inspector").orElseThrow().getRole()).isEqualTo(Staff.Role.INSPECTOR);
         Staff renamed = staff.findByUsername("renamed").orElseThrow();
         assertThat(renamed.getId()).isEqualTo("staff-001");
         assertThat(renamed.matchesPassword("temporary", encoder)).isTrue();
@@ -64,7 +66,7 @@ class DemoStaffInitializerTest {
     }
 
     private void assertDemoAccounts() {
-        assertThat(staff.count()).isEqualTo(2);
+        assertThat(staff.count()).isEqualTo(3);
         Staff fern = staff.findByUsername("fern").orElseThrow();
         Staff sage = staff.findByUsername("sage").orElseThrow();
         assertThat(fern.getId()).isEqualTo("staff-001");

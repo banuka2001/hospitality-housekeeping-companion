@@ -26,7 +26,7 @@ export default function ProfileScreen() {
           <Text style={common.title}>{staff.username[0].toUpperCase()}</Text>
         </View>
         <Text style={styles.name}>{staff.username}</Text>
-        <Text style={common.body}>Housekeeping staff</Text>
+        <Text style={common.body}>{staff.role === 'INSPECTOR' ? 'Inspector' : 'Housekeeping staff'}</Text>
         <Text style={common.body}>Staff ID · {staff.staffId}</Text>
       </View>
       {status === 'unverified' && (
@@ -39,7 +39,9 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
       )}
-      <Text style={common.body}>Your room assignments and saved changes belong to your staff account.</Text>
+      <Text style={common.body}>{staff.role === 'INSPECTOR'
+        ? 'Inspect rooms marked Ready. Saved inspections stay with your account.'
+        : 'Your room assignments and saved changes belong to your staff account.'}</Text>
       <Pressable accessibilityRole="button" onPress={confirmLogout}
         style={({ pressed }) => [common.button, styles.logout, pressed && styles.pressed]}>
         <Text style={[common.buttonText, styles.logoutText]}>Log out</Text>

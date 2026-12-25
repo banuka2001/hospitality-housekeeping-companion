@@ -41,7 +41,9 @@ export function SessionRoutes() {
           <Stack.Screen name="room/[id]" />
           <Stack.Screen name="synchronization" />
           <Stack.Screen name="queue/[actionId]" />
-          <Stack.Screen name="report/[id]" />
+          <Stack.Protected guard={staff?.role !== 'INSPECTOR'}>
+            <Stack.Screen name="report/[id]" />
+          </Stack.Protected>
           <Stack.Screen name="profile" />
         </Stack.Protected>
       </Stack>

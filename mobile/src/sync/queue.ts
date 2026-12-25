@@ -1,4 +1,5 @@
 import { cleanup, sweep } from '../issues/files';
+import type { Role } from '../api/auth';
 import type { Report } from '../api/issues';
 import { randomUUID } from 'expo-crypto';
 import type { Room } from '../api/rooms';
@@ -27,11 +28,12 @@ export function list(staffId: string): Item[] {
   ).map(row => ({ ...row, payload: JSON.parse(row.payload) }));
 }
 
-export function enqueue(staffId: string, room: Room, payload: Payload, actionId = randomUUID()) {
+export function enqueue(staffId: string, room: Room, payload: Payload, actionId = randomUUID(), role: Role = 'STAFF') {
   const db = open();
   db.withTransactionSync(() => {
-    const plan = project(room, list(staffId));
-    if (!plan || (payload.type === 'status' && payload.status !== plan.next)) {
+    const plan = project(room, list(staffId), role);
+    if (!plan || (role === 'INSPECTOR' && payload.type === 'issue')
+        || (payload.type === 'status' && payload.status !== plan.next)) {
       throw new Error('Check saved changes first');
     }
     db.runSync(`INSERT INTO outbox_v1

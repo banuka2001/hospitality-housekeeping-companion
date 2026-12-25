@@ -2,7 +2,7 @@
 
 An Android housekeeping prototype with fictional staff and rooms. Staff can
 filter assignments, start cleaning, mark rooms ready and report issues with
-optional synthetic photos. SQLite keeps unsent requests across app restarts.
+optional synthetic photos. Inspectors can [approve ready rooms](#mobile-inspection-walkthrough) from the same app. SQLite keeps unsent requests across app restarts.
 A local Spring Boot fixture enforces assignment ownership, version checks
 and duplicate prevention.
 
@@ -15,10 +15,20 @@ and duplicate prevention.
 | From | What staff can do |
 | --- | --- |
 | Sign in → Rooms | Review all confirmed counts, combine status and priority filters and open an assignment |
+| Inspections → room detail | Inspect a Ready room, confirm the result and review completed rooms using filters |
 | Room detail | Check the confirmed timeline, queue an allowed cleaning step or open the report form |
 | Report → receipt | Submit category, notes and optional photo. See a saved message, then the official reference after acceptance |
 | Sync → saved request | Review pending work in order, retry delivery or compare a conflict before discarding |
 | Profile | Check the current account and log out. Pending work stays with its owner |
+
+## Assumptions
+
+- The standalone demo runs on an Android 35 x86_64 emulator. The host runs
+  the local Spring Boot API on port 8080 and connects it through `adb reverse`.
+- Staff sign in online and load their assigned rooms before working offline.
+  The app must be open to deliver queued work when the API becomes reachable.
+- The demo uses fictional staff and rooms. The walkthroughs assume a fresh
+  [room fixture](#demo-room-fixtures) unless stated otherwise.
 
 ## Requirements
 
@@ -69,7 +79,7 @@ npm ci
 npm run android
 ```
 
-Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My rooms**. The debug app requires Metro. The standalone demo bundles its interface. Open Profile to verify the username and staff ID. Try an incorrect password first to check the error. Rebuild after upgrading from a previous phase so the app includes SecureStore, SQLite, Crypto and NetInfo.
+Expect HTTP 200 with `{"status":"UP"}` and one running device. The Android script generates the native project, builds and installs a debug app and starts Metro. Sign in with a [demo account](#local-demo-accounts). The app opens **My rooms** for housekeepers or **Inspections** for inspectors. The debug app requires Metro. The standalone demo bundles its interface. Open Profile to verify the username and staff ID. Try an incorrect password first to check the error. Rebuild after upgrading from a previous phase so the app includes SecureStore, SQLite, Crypto and NetInfo.
 
 The standard emulator reaches the development computer at `http://10.0.2.2:8080`. To override it, copy `mobile/.env.example` to `mobile/.env.local`, change `EXPO_PUBLIC_API_URL` and restart Metro. This value is visible to the app. Keep credentials out of it. For an authorized USB device, use `adb reverse tcp:8080 tcp:8080` and `http://127.0.0.1:8080`. Without forwarding, that address on Android points back to Android itself. The USB route is an alternative and has not been tested here.
 
@@ -77,27 +87,48 @@ HTTP is for local demonstration only. A debug APK requires Metro. For a bundled 
 
 ## Local demo accounts
 
-These credentials are intentionally public and fictional. Use them only in the local demo. The backend accepts these credentials at the local sign-in endpoint.
+Use the same sign-in screen for both roles. The backend assigns the role.
+These credentials are public, fictional and for local use only.
 
-| Staff ID | Username | Demo password |
-| --- | --- | --- |
-| `staff-001` | `fern` | `FernDemo-01` |
-| `staff-002` | `sage` | `SageDemo-02` |
+| Staff ID | Username | Demo password | Role | Room access |
+| --- | --- | --- | --- | --- |
+| `staff-001` | `fern` | `FernDemo-01` | Housekeeper | 204, 201, 208 |
+| `staff-002` | `sage` | `SageDemo-02` | Housekeeper | 309, 305 |
+| `staff-003` | `inspector` | `InspectDemo-03` | Inspector | Ready and Inspected rooms across the hotel |
 
-An ordinary restart preserves a nonempty staff table. To restore the two demo accounts, stop the service and run this once from `backend/`.
+An ordinary restart preserves existing accounts. On a Phase 8 database the
+service adds the inspector if its ID and username are free. To restore all
+three demo accounts, stop the service and run this once from `backend/`.
 
 ```bash
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--reset-demo-staff
 ```
 
-This starts the server and replaces the usernames and password hashes for the two fixed IDs, recreating missing demo rows. Other IDs are untouched. Omit the flag on later starts. This resets staff only.
+This starts the server and replaces the usernames and password hashes for the three fixed IDs, recreating missing demo rows. Other IDs are untouched. Omit the flag on later starts. This resets staff only.
+
+## Mobile inspection walkthrough
+
+Use the current app and backend together. Earlier APKs lack the inspection action.
+
+1. Sign in as Fern. Open Room 204, tap **Start cleaning**, wait for Cleaning,
+   then tap **Mark ready**. Wait for server confirmation before logging out.
+2. Sign in as the inspector. **Inspections** defaults to Ready rooms. Open
+   Room 204, check the room and tap **Mark inspected**. Wait for **Status
+   confirmed · Inspected**. Use **Filter rooms → Inspected** to view completed rooms.
+3. Log out and sign back in as Fern. Verify Room 204 shows **Inspected**.
+   On a second device already signed in as Fern, tap **Refresh**.
+
+For a shorter demo, begin at step 2 with Room 208, which starts Ready.
+An inspector who has already loaded a Ready room can queue the inspection
+offline. The confirmed badge stays Ready until the server accepts the action.
+The same Sync screen handles retries and stale versions for both roles.
 
 ## Local API
 
 | Request | Behavior |
 | --- | --- |
 | GET /health | Public H2 readiness check |
-| POST /auth/login | Send JSON with username and password. Returns token, expiresAt (UTC) and staff (staffId and username). Missing fields return 400. Incorrect credentials return 401. |
+| POST /auth/login | Send JSON with username and password. Returns token, expiresAt (UTC) and staff (staffId, username and role, either STAFF or INSPECTOR). Missing fields return 400. Incorrect credentials return 401. |
 | GET /me | Requires an Authorization header with the Bearer scheme and the issued token. Returns the authenticated staff identity. |
 | POST /auth/logout | Send the same Bearer header. Returns 204 and revokes only this session. |
 
@@ -115,9 +146,10 @@ Try confirming logout while the service is unreachable. The phone clears its loc
 
 ## Room access rules
 
-GET `/me/rooms` returns assignments in priority and room number order. GET `/rooms/{id}` (for example `/rooms/r1`) checks ownership again. Both use the staff ID from Spring Security. Each result contains id, number, priority, status, updatedAt (UTC status time) and version. A client-supplied staff ID cannot select another account.
+GET `/me/rooms` returns authorized rooms in priority and room number order. GET `/rooms/{id}` (for example `/rooms/r1`) checks access again. Both use the role and staff ID from Spring Security. Each result contains id, number, priority, status, updatedAt (UTC status time) and version. A client-supplied staff ID cannot select another account.
 
-- List only rooms assigned to the signed-in staff member. Check the assignment again for details, status changes, issue reports and attachments, including retries.
+- Inspectors can read Ready and Inspected room snapshots across assignments. They cannot see Pending or Cleaning rooms, submit issues or perform cleaning steps. Housekeepers cannot approve inspections.
+- Housekeepers see only rooms assigned to them. Check the assignment again for details, status changes, issue reports and attachments, including retries.
 - Return 401 for invalid authentication. Give the same 404 for missing and unassigned rooms so another staff member cannot discover them by ID.
 - Saved rooms belong to the signed-in staff member and are removed on logout. Queued work stays scoped to its owner. A second user must never see or submit another person's pending work.
 
@@ -165,13 +197,13 @@ Automated verification uses `./mvnw verify` from backend and `npm run typecheck`
 
 ## Room status API
 
-Use the same bearer session as for the list. Send `PATCH /rooms/r1/status` with JSON such as `{"status":"CLEANING","expectedVersion":0,"actionId":"example-first-clean"}`. Choose a unique action ID per intended change (1–64 letters, digits, underscores or hyphens). Use the version from the confirmed snapshot. The response is the same room shape as GET with the new version and UTC time. The service derives staff identity from authentication. Missing credentials return 401. Missing and unassigned rooms return 404. A 400 includes a code of INVALID_REQUEST or INVALID_TRANSITION. Pending allows Start cleaning, Cleaning allows Mark ready. The inspection fixture alone can advance Ready to Inspected.
+Use the same bearer session as for the list. Send `PATCH /rooms/r1/status` with JSON such as `{"status":"CLEANING","expectedVersion":0,"actionId":"example-first-clean"}`. Choose a unique action ID per intended change (1–64 letters, digits, underscores or hyphens). Use the version from the confirmed snapshot. The response is the same room shape as GET with the new version and UTC time. The service derives staff identity from authentication. Missing credentials return 401. Missing and unassigned rooms return 404. A 400 includes a code of INVALID_REQUEST or INVALID_TRANSITION. Pending allows Start cleaning, Cleaning allows Mark ready. Only an inspector can send `INSPECTED` for a Ready room.
 
 A stale expectedVersion returns 409 with code STALE_VERSION. Refresh and review the current room before requesting another change. Every accepted step increments the version by one.
 
 Repeated delivery with the same actor, ID, room, target and expected version returns the original snapshot, including its original timestamp. Using that ID for another payload returns 409 ACTION_ID_REUSED. Inspect the H2 room_event table in the demo database after stopping the service. Use `SELECT room_id, status, result_version, COUNT(*) FROM room_event GROUP BY room_id, status, result_version` to count accepted staff steps. Resetting demo rooms also removes this evidence. Log out all clients before resetting.
 
-To simulate inspection, stop the backend after a room is Ready. From backend run `./mvnw spring-boot:run -Dspring-boot.run.arguments=--inspect-room=r3` once for the seeded Ready room. Log back in and verify room 208 is Inspected. This startup-only fixture advances the version without a staff action. Use a normal startup next time. A repeated inspection or an unknown ID fails startup.
+For an optional automated fixture instead of mobile approval, stop the backend after a room is Ready. From backend run `./mvnw spring-boot:run -Dspring-boot.run.arguments=--inspect-room=r3` once for the seeded Ready room. Log back in and verify room 208 is Inspected. This startup-only fixture advances the version without a staff action. Use a normal startup next time. A repeated inspection or an unknown ID fails startup.
 
 ## Online cleaning walkthrough
 
@@ -324,7 +356,7 @@ adb shell am force-stop com.example.housekeeping
 adb shell am start -n com.example.housekeeping/.MainActivity
 ```
 
-## Design and evaluation limits
+## Known limitations
 
 This project is a local fixture. H2 is authoritative. A small per-staff
 transaction lock protects accepted IDs across the two write types. The mobile
@@ -339,9 +371,9 @@ TalkBack were not verified. AI assistance included implementation, tests,
 debugging, documentation and emulator operation. Independent candidate
 review remains part of the handover.
 
-## Recorded walkthrough
+## Recorded walkthrough (Phase 8, before mobile inspection)
 
-The separate `Housekeeping-demo.mp4` runs 3 min 42 s. It uses the standalone
+The earlier `Housekeeping-demo.mp4` runs 3 min 42 s. It uses the standalone
 APK with captions and omits credential entry. Approximate chapter starts:
 
 | Time | What to look for |

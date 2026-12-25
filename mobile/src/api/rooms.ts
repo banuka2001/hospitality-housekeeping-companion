@@ -37,7 +37,7 @@ export async function fetchRooms(session: Session, id?: string): Promise<Room[]>
 export type StatusAction = {
   actionId: string;
   expectedVersion: number;
-  status: 'CLEANING' | 'READY';
+  status: 'CLEANING' | 'READY' | 'INSPECTED';
 };
 
 export async function changeStatus(session: Session, id: string, action: StatusAction) {

@@ -26,13 +26,13 @@ export function useRooms(id?: string) {
     return latest?.version > room.version ? latest : room;
   });
   const denied = id && snapshots?.length && !data?.length;
-  const plan = data?.[0] && project(data[0], sync.items);
+  const plan = data?.[0] && project(data[0], sync.items, session?.staff.role);
 
   function advance() {
     const room = data?.[0];
     if (!session || !isCurrent(session) || !id || !room || loading || !plan?.next) return;
     try {
-      enqueue(session.staff.staffId, room, { type: 'status', status: plan.next });
+      enqueue(session.staff.staffId, room, { type: 'status', status: plan.next }, undefined, session.staff.role);
       sync.sync();
     } catch {
       setMessage('Could not save this change. Check saved work and try again.');

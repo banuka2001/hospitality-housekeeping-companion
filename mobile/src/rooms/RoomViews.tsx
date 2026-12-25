@@ -1,3 +1,4 @@
+import { useSession } from '../auth/SessionProvider';
 import { blocked } from '../sync/projection';
 import { useSync } from '../sync/SyncProvider';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
@@ -57,6 +58,7 @@ const actions = {
 };
 
 export function RoomInfo({ room, cached, detail = false }: { room: Room; cached: boolean; detail?: boolean }) {
+  const inspector = useSession().staff?.role === 'INSPECTOR';
   const [backgroundColor, color] = badges[room.status];
   const { items, confirmed } = useSync();
   const changes = items.filter(item => item.roomId === room.id);
@@ -88,7 +90,7 @@ export function RoomInfo({ room, cached, detail = false }: { room: Room; cached:
           </Text>
         ))}
         {!changes.some(item => item.payload.type === 'status') && <Text style={common.body}>{statuses.indexOf(room.status) < 2 ? 'Next staff action · ' : ''}
-          {actions[room.status]}</Text>}
+          {inspector && room.status === 'READY' ? 'Check the room before confirming inspection.' : actions[room.status]}</Text>}
       </>}
     </>
   );

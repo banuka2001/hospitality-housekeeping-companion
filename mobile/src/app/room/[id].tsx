@@ -1,3 +1,4 @@
+import { useSession } from '../../auth/SessionProvider';
 import { useSync } from '../../sync/SyncProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
@@ -12,6 +13,7 @@ export default function Detail() {
 }
 
 function RoomDetail({ id }: { id: string }) {
+  const inspector = useSession().staff?.role === 'INSPECTOR';
   const { items, sync } = useSync();
   const { data, cached, loading, message, refresh, advance, plan } = useRooms(id);
   return (
@@ -21,7 +23,7 @@ function RoomDetail({ id }: { id: string }) {
       </Pressable>
       <Feedback {...{ loading, message, refresh }} />
       {data?.[0] && <View style={common.card}><RoomInfo cached={cached} detail room={data[0]} /></View>}
-      {data?.[0] && plan && <Pressable accessibilityRole="button" style={common.card}
+      {!inspector && data?.[0] && plan && <Pressable accessibilityRole="button" style={common.card}
         onPress={() => router.push({ pathname: '/report/[id]', params: { id } })}>
         <Text style={common.body}>Report an issue</Text>
       </Pressable>}
@@ -29,7 +31,7 @@ function RoomDetail({ id }: { id: string }) {
         <Text style={common.body}>The next step waits for your earlier cleaning request.</Text>}
       {plan?.next && (
         <Pressable accessibilityRole="button" disabled={loading} onPress={advance} style={common.button}>
-          <Text style={common.buttonText}>{plan.next === 'CLEANING' ? 'Start cleaning' : 'Mark ready'}</Text>
+          <Text style={common.buttonText}>{{ CLEANING: 'Start cleaning', READY: 'Mark ready', INSPECTED: 'Mark inspected' }[plan.next]}</Text>
         </Pressable>
       )}
       {items[0]?.roomId === id && items[0].state === 'retry' && (

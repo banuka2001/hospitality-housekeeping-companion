@@ -1,5 +1,6 @@
 package com.example.housekeeping.room;
 
+import com.example.housekeeping.auth.StaffIdentity;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -29,13 +30,23 @@ class RoomService {
         }
     }
 
-    List<Snapshot> list(String staffId) {
-        return assignments.findByStaffIdOrderByPriorityAscRoomRoomNumberAsc(staffId)
-                .stream().map(Snapshot::from).toList();
+    // Keep completed rooms visible for conflict review and lost-response retries.
+    private static final List<Room.Status> INSPECTION_STATES = List.of(Room.Status.READY, Room.Status.INSPECTED);
+
+    List<Snapshot> list(StaffIdentity actor) {
+        var visible = actor.canInspect()
+                ? assignments.findByRoomStatusInOrderByPriorityAscRoomRoomNumberAsc(INSPECTION_STATES)
+                : assignments.findByStaffIdOrderByPriorityAscRoomRoomNumberAsc(actor.staffId());
+        return visible.stream().map(Snapshot::from).toList();
     }
 
-    Optional<Snapshot> detail(String staffId, String id) {
-        return assignments.findByStaffIdAndRoomId(staffId, id).map(Snapshot::from);
+    private Optional<Assignment> visibleRoom(StaffIdentity actor, String id) {
+        if (!actor.canInspect()) return assignments.findByStaffIdAndRoomId(actor.staffId(), id);
+        return assignments.findById(id).filter(a -> INSPECTION_STATES.contains(a.room().status()));
+    }
+
+    Optional<Snapshot> detail(StaffIdentity actor, String id) {
+        return visibleRoom(actor, id).map(Snapshot::from);
     }
 
     record Change(Room.Status status, Long expectedVersion, String actionId) {
@@ -52,12 +63,13 @@ class RoomService {
     }
 
     @Transactional
-    Snapshot change(String staffId, String id, Change change) {
+    Snapshot change(StaffIdentity actor, String id, Change change) {
+        String staffId = actor.staffId();
         // Serialize this demo actor's action IDs through commit, including across rooms.
         database.queryForList("SELECT id FROM staff WHERE id = ? FOR UPDATE", staffId);
         if (database.queryForObject("SELECT COUNT(*) FROM issue WHERE staff_id=? AND action_id=?",
                 Integer.class, staffId, change.actionId()) != 0) throw new Conflict("ACTION_ID_REUSED");
-        Assignment assignment = assignments.findByStaffIdAndRoomId(staffId, id)
+        Assignment assignment = visibleRoom(actor, id)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND));
         var prior = database.query("""
@@ -76,7 +88,7 @@ class RoomService {
         if (assignment.room().version() != change.expectedVersion()) {
             throw new Conflict("STALE_VERSION");
         }
-        assignment.room().transition(change.status(), false);
+        assignment.room().transition(change.status(), actor.canInspect());
         assignments.flush();
         Snapshot result = Snapshot.from(assignment);
         database.update("""

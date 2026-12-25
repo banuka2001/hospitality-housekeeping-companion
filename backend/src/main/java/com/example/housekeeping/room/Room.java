@@ -26,14 +26,14 @@ class Room {
         this.updatedAt = updatedAt;
     }
 
-    void transition(Status target, boolean inspectionFixture) {
+    void transition(Status target, boolean canInspect) {
         Status allowed = switch (status) {
             case PENDING -> Status.CLEANING;
             case CLEANING -> Status.READY;
             case READY -> Status.INSPECTED;
             case INSPECTED -> null;
         };
-        if (target == null || target != allowed || inspectionFixture != (target == Status.INSPECTED)) {
+        if (target == null || target != allowed || canInspect != (target == Status.INSPECTED)) {
             throw new IllegalArgumentException("INVALID_TRANSITION");
         }
         status = target;
