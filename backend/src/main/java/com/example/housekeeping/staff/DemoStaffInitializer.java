@@ -26,7 +26,12 @@ class DemoStaffInitializer implements ApplicationRunner {
         if (resetValues != null && !resetValues.isEmpty()) {
             throw new IllegalArgumentException("Use --reset-demo-staff without a value");
         }
-        if (resetValues == null && staff.count() > 0) {
+        boolean seedAll = resetValues != null || staff.count() == 0;
+        // Add the inspector to an older demo without overwriting existing accounts.
+        if (seedAll || (!staff.existsById("staff-003") && staff.findByUsername("inspector").isEmpty())) {
+            staff.save(new Staff("staff-003", "inspector", encoder.encode("InspectDemo-03"), Staff.Role.INSPECTOR));
+        }
+        if (!seedAll) {
             return;
         }
 

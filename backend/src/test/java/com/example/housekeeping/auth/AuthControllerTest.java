@@ -18,6 +18,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:authtest")
@@ -94,5 +96,41 @@ class AuthControllerTest {
         assertThat(sessions.resolve(issued.token())).isPresent();
         when(clock.instant()).thenReturn(issued.expiresAt());
         assertThat(sessions.resolve(issued.token())).isEmpty();
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void inspectorCanOnlyApproveReadyRoomsAndReplayTheSameAction() throws Exception {
+        String inspector = "Bearer " + login("inspector", "InspectDemo-03", "staff-003");
+        String fern = "Bearer " + login("fern", "FernDemo-01", "staff-001");
+        http.perform(get("/me").header("Authorization", inspector))
+                .andExpect(jsonPath("$.role").value("INSPECTOR"));
+        http.perform(get("/me/rooms").header("Authorization", inspector))
+                .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.contains("r3", "r4")))
+                .andExpect(jsonPath("$[0].staffId").doesNotExist());
+        http.perform(get("/rooms/r1").header("Authorization", inspector)).andExpect(status().isNotFound());
+        http.perform(multipart("/issues").header("Authorization", inspector)
+                .param("roomId", "r3").param("notes", "Test").param("category", "OTHER")
+                .param("expectedVersion", "0").param("actionId", "report")).andExpect(status().isForbidden());
+
+        String inspect = """
+                {"status":"INSPECTED","expectedVersion":0,"actionId":"approve"}
+                """;
+        http.perform(patch("/rooms/r2/status").header("Authorization", inspector)
+                .contentType(MediaType.APPLICATION_JSON).content(inspect.replace("INSPECTED", "READY")))
+                .andExpect(status().isNotFound());
+        http.perform(patch("/rooms/r3/status").header("Authorization", fern)
+                .contentType(MediaType.APPLICATION_JSON).content(inspect)).andExpect(status().isBadRequest());
+        for (int i = 0; i < 2; i++) {
+            http.perform(patch("/rooms/r3/status").header("Authorization", inspector)
+                    .contentType(MediaType.APPLICATION_JSON).content(inspect))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1))
+                    .andExpect(jsonPath("$.status").value("INSPECTED"));
+        }
+        http.perform(patch("/rooms/r3/status").header("Authorization", inspector)
+                .contentType(MediaType.APPLICATION_JSON).content(inspect.replace("approve", "other")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
+        http.perform(get("/rooms/r3").header("Authorization", fern))
+                .andExpect(jsonPath("$.status").value("INSPECTED")).andExpect(jsonPath("$.version").value(1));
     }
 }

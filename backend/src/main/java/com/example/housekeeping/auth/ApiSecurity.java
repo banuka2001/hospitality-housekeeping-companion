@@ -40,6 +40,7 @@ class ApiSecurity {
                 .authorizeHttpRequests(rules -> rules
                         .requestMatchers(HttpMethod.GET, "/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/issues").hasRole("STAFF")
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, failure) -> {
                     response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
@@ -63,7 +64,7 @@ class ApiSecurity {
             if (header != null && header.startsWith(BEARER)) {
                 sessions.resolve(header.substring(BEARER.length())).ifPresent(staff -> {
                     var authentication = UsernamePasswordAuthenticationToken.authenticated(
-                            staff, null, List.of(new SimpleGrantedAuthority("ROLE_STAFF")));
+                            staff, null, List.of(new SimpleGrantedAuthority("ROLE_" + staff.role())));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 });
             }

@@ -4,6 +4,9 @@ CREATE TABLE IF NOT EXISTS staff (
     password_hash VARCHAR(100) NOT NULL
 );
 
+-- Upgrade existing file-based fixtures without discarding assignments or events.
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS staff_role VARCHAR(16) DEFAULT 'STAFF' NOT NULL;
+
 CREATE TABLE IF NOT EXISTS room (
     id VARCHAR(32) PRIMARY KEY,
     room_number VARCHAR(16) NOT NULL UNIQUE,

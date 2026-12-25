@@ -40,7 +40,7 @@ class AuthController {
         }
         return staff.findByUsername(input.username().strip())
                 .filter(account -> account.matchesPassword(input.password(), encoder))
-                .map(account -> new StaffIdentity(account.getId(), account.getUsername()))
+                .map(account -> new StaffIdentity(account.getId(), account.getUsername(), account.getRole()))
                 .map(sessions::issue)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(401).build());
