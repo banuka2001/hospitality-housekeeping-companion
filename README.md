@@ -426,8 +426,7 @@ guaranteed background delivery or automatic rewriting of stale versions.
 
 The reference target is an Android 35 x86_64 emulator. A physical phone and
 TalkBack were not verified. AI assistance included implementation, tests,
-debugging, documentation and emulator operation. Independent candidate
-review remains part of the handover.
+debugging, documentation and emulator operation.
 
 ## Before sharing a source snapshot
 
