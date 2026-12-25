@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @org.springframework.core.annotation.Order(1)
 class DemoStaffInitializer implements ApplicationRunner {
+    // Intentionally public, fictional credentials for this local demo only.
+    static final String DEMO_PASSWORD = "Test@123";
     private final StaffRepository staff;
     private final PasswordEncoder encoder;
 
@@ -28,17 +30,16 @@ class DemoStaffInitializer implements ApplicationRunner {
         }
         boolean seedAll = resetValues != null || staff.count() == 0;
         // Add the inspector to an older demo without overwriting existing accounts.
-        if (seedAll || (!staff.existsById("staff-003") && staff.findByUsername("inspector").isEmpty())) {
-            staff.save(new Staff("staff-003", "inspector", encoder.encode("InspectDemo-03"), Staff.Role.INSPECTOR));
+        if (seedAll || (!staff.existsById("staff-003") && staff.findByUsername("inspector-01").isEmpty())) {
+            staff.save(new Staff("staff-003", "inspector-01", encoder.encode(DEMO_PASSWORD), Staff.Role.INSPECTOR));
         }
         if (!seedAll) {
             return;
         }
 
-        // Intentionally public sample accounts for the local fixture service only.
         staff.saveAll(List.of(
-                new Staff("staff-001", "fern", encoder.encode("FernDemo-01")),
-                new Staff("staff-002", "sage", encoder.encode("SageDemo-02"))
+                new Staff("staff-001", "staff-01", encoder.encode(DEMO_PASSWORD)),
+                new Staff("staff-002", "staff-02", encoder.encode(DEMO_PASSWORD))
         ));
     }
 }

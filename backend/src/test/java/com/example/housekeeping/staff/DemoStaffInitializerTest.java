@@ -48,7 +48,7 @@ class DemoStaffInitializerTest {
         initializer.run(new DefaultApplicationArguments());
         reloadFromDatabase();
         assertThat(staff.count()).isEqualTo(2);
-        assertThat(staff.findByUsername("inspector").orElseThrow().getRole()).isEqualTo(Staff.Role.INSPECTOR);
+        assertThat(staff.findByUsername("inspector-01").orElseThrow().getRole()).isEqualTo(Staff.Role.INSPECTOR);
         Staff renamed = staff.findByUsername("renamed").orElseThrow();
         assertThat(renamed.getId()).isEqualTo("staff-001");
         assertThat(renamed.matchesPassword("temporary", encoder)).isTrue();
@@ -67,13 +67,16 @@ class DemoStaffInitializerTest {
 
     private void assertDemoAccounts() {
         assertThat(staff.count()).isEqualTo(3);
-        Staff fern = staff.findByUsername("fern").orElseThrow();
-        Staff sage = staff.findByUsername("sage").orElseThrow();
-        assertThat(fern.getId()).isEqualTo("staff-001");
-        assertThat(sage.getId()).isEqualTo("staff-002");
-        assertThat(fern.matchesPassword("FernDemo-01", encoder)).isTrue();
-        assertThat(sage.matchesPassword("SageDemo-02", encoder)).isTrue();
-        assertThat(fern.matchesPassword("SageDemo-02", encoder)).isFalse();
-        assertThat(sage.matchesPassword("FernDemo-01", encoder)).isFalse();
+        assertAccount("staff-01", "staff-001", Staff.Role.STAFF);
+        assertAccount("staff-02", "staff-002", Staff.Role.STAFF);
+        assertAccount("inspector-01", "staff-003", Staff.Role.INSPECTOR);
+    }
+
+    private void assertAccount(String username, String id, Staff.Role role) {
+        Staff account = staff.findByUsername(username).orElseThrow();
+        assertThat(account.getId()).isEqualTo(id);
+        assertThat(account.getRole()).isEqualTo(role);
+        assertThat(account.matchesPassword(DemoStaffInitializer.DEMO_PASSWORD, encoder)).isTrue();
+        assertThat(account.matchesPassword("incorrect", encoder)).isFalse();
     }
 }

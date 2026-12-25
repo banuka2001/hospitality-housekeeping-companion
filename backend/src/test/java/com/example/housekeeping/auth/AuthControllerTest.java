@@ -22,7 +22,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:authtest")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:authtest",
+        "demo.directory=target/test-markers/${random.uuid}"})
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class AuthControllerTest {
     @Autowired MockMvc http;
@@ -44,12 +45,12 @@ class AuthControllerTest {
 
     @Test
     void bearerDeterminesStaffEvenWhenClientSuppliesAnotherId() throws Exception {
-        String first = login("fern", "FernDemo-01", "staff-001");
-        String second = login("sage", "SageDemo-02", "staff-002");
+        String first = login("staff-01", "Test@123", "staff-001");
+        String second = login("staff-02", "Test@123", "staff-002");
         http.perform(get("/me").param("staffId", "staff-002").header("Authorization", "Bearer " + first))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.staffId").value("staff-001"))
-                .andExpect(jsonPath("$.username").value("fern"))
+                .andExpect(jsonPath("$.username").value("staff-01"))
                 .andExpect(jsonPath("$.token").doesNotExist());
         http.perform(get("/me").header("Authorization", "Bearer " + second))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.staffId").value("staff-002"));
@@ -57,7 +58,7 @@ class AuthControllerTest {
 
     @Test
     void rejectsWrongOrUnknownCredentialsWithoutRevealingTheReason() throws Exception {
-        for (String username : new String[]{"fern", "unknown"}) {
+        for (String username : new String[]{"staff-01", "unknown"}) {
             http.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                             .content(json.writeValueAsBytes(new AuthController.Credentials(username, "invalid"))))
                     .andExpect(status().isUnauthorized()).andExpect(content().string(""));
@@ -76,8 +77,8 @@ class AuthControllerTest {
 
     @Test
     void logoutRevokesOnlyThePresentedToken() throws Exception {
-        String first = login("fern", "FernDemo-01", "staff-001");
-        String other = login("fern", "FernDemo-01", "staff-001");
+        String first = login("staff-01", "Test@123", "staff-001");
+        String other = login("staff-01", "Test@123", "staff-001");
         http.perform(post("/auth/logout")).andExpect(status().isUnauthorized());
         http.perform(post("/auth/logout").header("Authorization", "Bearer " + first))
                 .andExpect(status().isNoContent());
@@ -92,7 +93,7 @@ class AuthControllerTest {
         Clock clock = mock(Clock.class);
         when(clock.instant()).thenReturn(Instant.EPOCH);
         var sessions = new DemoSessions(clock);
-        var issued = sessions.issue(new StaffIdentity("staff-001", "fern"));
+        var issued = sessions.issue(new StaffIdentity("staff-001", "staff-01"));
         assertThat(sessions.resolve(issued.token())).isPresent();
         when(clock.instant()).thenReturn(issued.expiresAt());
         assertThat(sessions.resolve(issued.token())).isEmpty();
@@ -101,8 +102,8 @@ class AuthControllerTest {
     @Test
     @org.springframework.transaction.annotation.Transactional
     void inspectorCanOnlyApproveReadyRoomsAndReplayTheSameAction() throws Exception {
-        String inspector = "Bearer " + login("inspector", "InspectDemo-03", "staff-003");
-        String fern = "Bearer " + login("fern", "FernDemo-01", "staff-001");
+        String inspector = "Bearer " + login("inspector-01", "Test@123", "staff-003");
+        String housekeeper = "Bearer " + login("staff-01", "Test@123", "staff-001");
         http.perform(get("/me").header("Authorization", inspector))
                 .andExpect(jsonPath("$.role").value("INSPECTOR"));
         http.perform(get("/me/rooms").header("Authorization", inspector))
@@ -119,7 +120,7 @@ class AuthControllerTest {
         http.perform(patch("/rooms/r2/status").header("Authorization", inspector)
                 .contentType(MediaType.APPLICATION_JSON).content(inspect.replace("INSPECTED", "READY")))
                 .andExpect(status().isNotFound());
-        http.perform(patch("/rooms/r3/status").header("Authorization", fern)
+        http.perform(patch("/rooms/r3/status").header("Authorization", housekeeper)
                 .contentType(MediaType.APPLICATION_JSON).content(inspect)).andExpect(status().isBadRequest());
         for (int i = 0; i < 2; i++) {
             http.perform(patch("/rooms/r3/status").header("Authorization", inspector)
@@ -130,7 +131,7 @@ class AuthControllerTest {
         http.perform(patch("/rooms/r3/status").header("Authorization", inspector)
                 .contentType(MediaType.APPLICATION_JSON).content(inspect.replace("approve", "other")))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
-        http.perform(get("/rooms/r3").header("Authorization", fern))
+        http.perform(get("/rooms/r3").header("Authorization", housekeeper))
                 .andExpect(jsonPath("$.status").value("INSPECTED")).andExpect(jsonPath("$.version").value(1));
     }
 }

@@ -6,10 +6,24 @@ optional synthetic photos. Inspectors can [approve ready rooms](#mobile-inspecti
 A local Spring Boot fixture enforces assignment ownership, version checks
 and duplicate prevention.
 
+## Submission materials
+
+| Material | Where to find it |
+| --- | --- |
+| Android app for an x86_64 emulator | [Download the v0.1.0 APK](https://github.com/banuka2001/hospitality-housekeeping-companion/releases/download/v0.1.0/Housekeeping-x86_64.apk) · [Installation instructions](#standalone-android-demo) |
+| Full demonstration (13 min 56 sec) | [Watch on Google Drive](https://drive.google.com/file/d/13hAqUDDB5bFKa_FdJIkwlB8nyr7v1b71/view?usp=sharing) |
+| Architecture, navigation, cache and offline queue | [Technical documentation (PDF)](submission/Technical-Documentation.pdf) |
+| Acceptance results, conflict and recovery | [Test evidence (PDF)](submission/Test-Evidence.pdf) · [Run the tests](#verify) |
+| Screenshots | [Browse by workflow](submission/Screenshots) · [View on Google Drive](https://drive.google.com/drive/folders/1f07WZxbGk-q5eIROJHG1siJ_vRP9VfRs?usp=sharing) |
+
+The full walkthrough exceeds the requested 3–5 minutes. For a quick review of failure recovery, see AC-01 and AC-02 in the test evidence report.
+
+## Getting started
+
 **Start here.** Run the [service](#run-locally), then use the
 [standalone APK](#standalone-android-demo) or debug app. Sign in with a
 [demo account](#local-demo-accounts). For a fresh test, see
-[reset and failure controls](#reproducible-failure-controls) and
+[local H2 console](#local-h2-console), [reset and failure controls](#reproducible-failure-controls) and
 [verification](#fresh-checkout-verification).
 
 | From | What staff can do |
@@ -58,7 +72,7 @@ emulator -avd HHC_Phase0
 
 ## Run locally
 
-Start each terminal at the repository root. Keep the service and Metro running while using the app.
+Start each terminal at the repository root. Keep the service running. Only the debug app needs Metro.
 
 **Terminal 1 · service**
 
@@ -90,33 +104,45 @@ HTTP is for local demonstration only. A debug APK requires Metro. For a bundled 
 Use the same sign-in screen for both roles. The backend assigns the role.
 These credentials are public, fictional and for local use only.
 
-| Staff ID | Username | Demo password | Role | Room access |
-| --- | --- | --- | --- | --- |
-| `staff-001` | `fern` | `FernDemo-01` | Housekeeper | 204, 201, 208 |
-| `staff-002` | `sage` | `SageDemo-02` | Housekeeper | 309, 305 |
-| `staff-003` | `inspector` | `InspectDemo-03` | Inspector | Ready and Inspected rooms across the hotel |
+**Shared demo password** `Test@123`. Enter the username in the first column.
 
-An ordinary restart preserves existing accounts. On a Phase 8 database the
-service adds the inspector if its ID and username are free. To restore all
-three demo accounts, stop the service and run this once from `backend/`.
+| Username | Role | Room access | Internal staff ID |
+| --- | --- | --- | --- |
+| `staff-01` | Housekeeper | 204, 201, 208 | `staff-001` |
+| `staff-02` | Housekeeper | 309, 305 | `staff-002` |
+| `inspector-01` | Inspector | Ready and Inspected rooms across the hotel | `staff-003` |
+
+### Where the accounts live
+
+[application.properties](backend/src/main/resources/application.properties) sets the H2 file location.
+When you start the service from `backend/`, H2 stores the local database in
+`backend/data/housekeeping.mv.db`. Git ignores the file. [schema.sql](backend/src/main/resources/schema.sql)
+defines the tables. [DemoStaffInitializer.java](backend/src/main/java/com/example/housekeeping/staff/DemoStaffInitializer.java)
+seeds accounts and stores a separate BCrypt hash for each password.
+[DemoRooms.java](backend/src/main/java/com/example/housekeeping/room/DemoRooms.java)
+seeds the rooms and links them to the internal staff IDs.
+
+**Upgrading from earlier demo logins?** An ordinary restart preserves saved accounts.
+Log out, stop the backend and run the following once from `backend/` to apply
+the new usernames and password. Fresh databases already use these logins.
 
 ```bash
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--reset-demo-staff
 ```
 
-This starts the server and replaces the usernames and password hashes for the three fixed IDs, recreating missing demo rows. Other IDs are untouched. Omit the flag on later starts. This resets staff only.
+This starts the server and replaces the usernames and password hashes for the three fixed IDs, recreating missing demo rows. Other IDs are untouched. Omit the flag on later starts. Rooms, assignments, events and issues stay intact.
 
 ## Mobile inspection walkthrough
 
 Use the current app and backend together. Earlier APKs lack the inspection action.
 
-1. Sign in as Fern. Open Room 204, tap **Start cleaning**, wait for Cleaning,
+1. Sign in as `staff-01`. Open Room 204, tap **Start cleaning**, wait for Cleaning,
    then tap **Mark ready**. Wait for server confirmation before logging out.
-2. Sign in as the inspector. **Inspections** defaults to Ready rooms. Open
+2. Sign in as `inspector-01`. **Inspections** defaults to Ready rooms. Open
    Room 204, check the room and tap **Mark inspected**. Wait for **Status
    confirmed · Inspected**. Use **Filter rooms → Inspected** to view completed rooms.
-3. Log out and sign back in as Fern. Verify Room 204 shows **Inspected**.
-   On a second device already signed in as Fern, tap **Refresh**.
+3. Log out and sign back in as `staff-01`. Verify Room 204 shows **Inspected**.
+   On a second device already signed in as `staff-01`, tap **Refresh**.
 
 For a shorter demo, begin at step 2 with Room 208, which starts Ready.
 An inspector who has already loaded a Ready room can queue the inspection
@@ -160,7 +186,7 @@ GET `/me/rooms` returns authorized rooms in priority and room number order. GET 
 (cd mobile && npm run typecheck && npm test && npx expo install --check)
 ```
 
-The backend tests exercise multipart issue validation, action replay, stale changes, simulated recovery, the health probe, demo identities, valid and invalid password checks, startup, reset, authentication, expiry and revocation. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The mobile tests cover FIFO delivery, receipt handling, interrupted sends, denied camera access, missing attachments, draft cancellation, the development probe, protected navigation, sign-in errors, secure storage, restoration, logout and late responses after switching accounts. RoomAccessTest checks both identities and direct ID requests. The mobile tests cover filtering, detail, offline restoration, refresh, denial and logout during an unfinished request. The SQLite tests use Node’s built-in SQLite module. Use the Android walkthrough below to check real device storage.
+The backend tests exercise multipart issue validation, action replay, stale changes, simulated recovery, the health probe, demo identities, valid and invalid password checks, startup, reset, authentication, expiry and revocation. Run `./mvnw -Dtest=DemoStaffInitializerTest test` inside `backend/` for just the staff checks. The mobile tests cover FIFO delivery, receipt handling, interrupted sends, denied camera access, missing attachments, draft cancellation, the development probe, protected navigation, sign-in errors, secure storage, restoration, logout and late responses after switching accounts. RoomAccessTest checks both housekeepers and direct ID requests. The mobile tests cover filtering, detail, offline restoration, refresh, denial and logout during an unfinished request. The SQLite tests use Node’s built-in SQLite module. Use the Android walkthrough below to check real device storage.
 
 For a separate build and installation on a running x86_64 emulator, run these from `mobile/` after `npm ci`. The generated `android/` directory is local. Keep durable configuration in `app.json`.
 
@@ -176,7 +202,7 @@ Open **Housekeeping** on the emulator. If Metro cannot load, check port 8081 and
 
 ## Demo room fixtures
 
-Fern has 204 (High, Pending), 201 (Normal, Cleaning) and 208 (Normal, Ready). Sage has 309 (High, Pending) and 305 (Normal, Inspected). Times are fixed fictional UTC status updates. The service seeds an empty room table after loading staff. To replace the demo room and assignment tables, stop the service, log out on the phone and run once from `backend/`.
+`staff-01` has 204 (High, Pending), 201 (Normal, Cleaning) and 208 (Normal, Ready). `staff-02` has 309 (High, Pending) and 305 (Normal, Inspected). Times are fixed fictional UTC status updates. The service seeds an empty room table after loading staff. To replace the demo room and assignment tables, stop the service, log out on the phone and run once from `backend/`.
 
 ```sh
 ./mvnw spring-boot:run -Dspring-boot.run.arguments=--reset-demo-rooms
@@ -270,6 +296,39 @@ SELECT room_id, expected_version, issue_reference, OCTET_LENGTH(photo) FROM issu
 SELECT staff_id, action_id, COUNT(*) FROM issue GROUP BY staff_id, action_id;
 ```
 
+## Local H2 console
+
+The [standard startup](#run-locally) starts the API and H2 console together.
+Both use the same file-backed database. With the service running, open [H2 Console](http://127.0.0.1:8080/h2-console/) on the same computer.
+Enter these settings and click **Connect**.
+
+| Field | Value |
+| --- | --- |
+| Driver Class | `org.h2.Driver` |
+| JDBC URL | `jdbc:h2:file:./data/housekeeping;IFEXISTS=TRUE` |
+| User Name | Leave blank, removing any prefilled value |
+| Password | Leave blank |
+
+The console has direct SQL access, including writes. Keep it on a trusted
+local machine, never forward the console publicly, and use only SELECT
+queries during the recording. Crop the address bar and connection details
+out of screenshots. Disconnect after use and stop the local service when
+finished. The mobile API still requires a bearer session for protected routes.
+
+Run these queries before and after syncing Room 204. Use **Run** again to
+refresh the results. Compare the issue reference with the one in Sync.
+
+```sql
+SELECT room_number, status, version FROM room WHERE room_number = '204';
+
+SELECT status, result_version, COUNT(*) AS events
+FROM room_event WHERE room_id = 'r1'
+GROUP BY status, result_version ORDER BY result_version;
+
+SELECT issue_reference, category, accepted_at
+FROM issue WHERE room_id = 'r1' ORDER BY accepted_at DESC;
+```
+
 ## Reproducible failure controls
 
 Use a disposable local database and an isolated test emulator. For a **new**
@@ -278,10 +337,10 @@ Stop any previous backend. From `backend/` run the following. Reset flags
 delete the previous demo results. Omit both for a normal restart.
 
 ```bash
-./mvnw spring-boot:run -Dspring-boot.run.arguments="--spring.profiles.active=demo --reset-demo-staff --reset-demo-rooms"
+./mvnw spring-boot:run -Dspring-boot.run.arguments="--reset-demo-staff --reset-demo-rooms"
 ```
 
-The demo profile consumes a local marker on a protected write. In a second
+The backend simulates a failure only when a marker file is present. In a second
 terminal from `backend/`, use **one** of these before an action.
 
 | Command | Expected observation |
@@ -294,7 +353,7 @@ The backend console prints HTTP status and committed totals. Use a clean run
 to compare counts and inspect H2 for individual IDs. A simulated 503 after
 commit tests lost confirmation. Test an actual connection failure separately
 with the port mapping above. No marker files or demo routes are needed in
-normal use. Unconsumed markers remain for the next demo run.
+normal use. Unconsumed markers remain active across restarts.
 
 ### Recovery checks performed
 
@@ -319,9 +378,9 @@ port is free and the test database is disposable. From the repository root:
 (cd mobile && npm ci && npm run typecheck && npm test && npx expo install --check)
 ```
 
-Start the demo profile as described above. Check `curl -fsS http://127.0.0.1:8080/health`
+Start the backend with `./mvnw spring-boot:run` from `backend/`. Check `curl -fsS http://127.0.0.1:8080/health`
 for UP. Sign in after a fresh seed or explicit reset to check three assignments
-for Fern and two for Sage. Use the same API origin throughout one test.
+for `staff-01` and two for `staff-02`. On a fresh seed, `inspector-01` sees 208 as Ready and 305 under Inspected. Use the same API origin throughout one test.
 Neither the assessment nor any local development notes are needed to run it.
 
 ## Standalone Android demo
@@ -365,29 +424,10 @@ service and an unsaved draft can be lost on process termination. A blocked
 queue item pauses all later work for that account. The app does not provide
 guaranteed background delivery or automatic rewriting of stale versions.
 
-The standalone APK, recording and screenshots are distributed separately.
 The reference target is an Android 35 x86_64 emulator. A physical phone and
 TalkBack were not verified. AI assistance included implementation, tests,
 debugging, documentation and emulator operation. Independent candidate
 review remains part of the handover.
-
-## Recorded walkthrough (Phase 8, before mobile inspection)
-
-The earlier `Housekeeping-demo.mp4` runs 3 min 42 s. It uses the standalone
-APK with captions and omits credential entry. Approximate chapter starts:
-
-| Time | What to look for |
-| --- | --- |
-| 0:00 | Fern checks assignments and filters, then loses API access |
-| 0:21 | Room 204 retains its confirmed status while Cleaning and a photo report are saved |
-| 0:59 | Force-stop and reopen with both requests still queued |
-| 1:29 | Sage sees a separate list and an empty queue |
-| 1:46 | Fern resumes delivery after a lost confirmation, gets a reference and marks 204 ready |
-| 2:18 | A second client changes 201. Compare versions before discarding the stale request |
-| 3:02 | Deny camera access and send a text-only report |
-
-For the replay, compare the service totals before and after retry. The first
-503 comes **after** the commit. Both responses correspond to one status event.
 
 ## Before sharing a source snapshot
 

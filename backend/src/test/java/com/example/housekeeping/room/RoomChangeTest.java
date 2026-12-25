@@ -15,8 +15,8 @@ import static com.example.housekeeping.room.Room.Status.*;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:changes")
 class RoomChangeTest {
-    private final com.example.housekeeping.auth.StaffIdentity fern =
-            new com.example.housekeeping.auth.StaffIdentity("staff-001", "fern");
+    private final com.example.housekeeping.auth.StaffIdentity housekeeper =
+            new com.example.housekeeping.auth.StaffIdentity("staff-001", "staff-01");
     @Autowired RoomService rooms;
     @Autowired JdbcTemplate sql;
     @Autowired InspectionFixture inspection;
@@ -27,7 +27,7 @@ class RoomChangeTest {
         var gate = new CyclicBarrier(2);
         java.util.concurrent.Callable<RoomService.Snapshot> call = () -> {
             gate.await(5, TimeUnit.SECONDS);
-            return rooms.change(fern, "r1", start);
+            return rooms.change(housekeeper, "r1", start);
         };
         try (var pool = Executors.newFixedThreadPool(2)) {
             var first = pool.submit(call);
@@ -36,11 +36,11 @@ class RoomChangeTest {
             assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo(result);
             assertThat(result.version()).isOne();
             assertThat(sql.queryForObject("select count(*) from room_event", Integer.class)).isOne();
-            rooms.change(fern, "r1", new RoomService.Change(READY, 1L, "operation-two"));
-            assertThat(rooms.change(fern, "r1", start)).isEqualTo(result);
-            assertThatThrownBy(() -> rooms.change(fern, "r1",
+            rooms.change(housekeeper, "r1", new RoomService.Change(READY, 1L, "operation-two"));
+            assertThat(rooms.change(housekeeper, "r1", start)).isEqualTo(result);
+            assertThatThrownBy(() -> rooms.change(housekeeper, "r1",
                     new RoomService.Change(READY, 1L, "operation-one"))).hasMessage("ACTION_ID_REUSED");
-            assertThat(rooms.detail(fern, "r1").orElseThrow().version()).isEqualTo(2);
+            assertThat(rooms.detail(housekeeper, "r1").orElseThrow().version()).isEqualTo(2);
             assertThat(sql.queryForObject("select count(*) from room_event", Integer.class)).isEqualTo(2);
         }
     }
@@ -48,7 +48,7 @@ class RoomChangeTest {
     @Test
     void fixtureAdvancesOnlyReadyRooms() {
         inspection.run(new DefaultApplicationArguments("--inspect-room=r3"));
-        var current = rooms.detail(fern, "r3").orElseThrow();
+        var current = rooms.detail(housekeeper, "r3").orElseThrow();
         assertThat(current.status()).isEqualTo(INSPECTED);
         assertThat(current.version()).isOne();
     }

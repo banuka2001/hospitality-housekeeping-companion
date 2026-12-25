@@ -11,7 +11,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:authtest")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:authtest",
+        "demo.directory=target/test-markers/${random.uuid}"})
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 class RoomAccessTest {
     @Autowired MockMvc http;
@@ -19,8 +20,8 @@ class RoomAccessTest {
 
     @Test
     void scopesBothListsAndRechecksOwnershipOnEveryDetail() throws Exception {
-        String a = "Bearer " + sessions.issue(new StaffIdentity("staff-001", "fern")).token();
-        String b = "Bearer " + sessions.issue(new StaffIdentity("staff-002", "sage")).token();
+        String a = "Bearer " + sessions.issue(new StaffIdentity("staff-001", "staff-01")).token();
+        String b = "Bearer " + sessions.issue(new StaffIdentity("staff-002", "staff-02")).token();
         http.perform(get("/me/rooms").param("staffId", "staff-002").header("Authorization", a))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.contains("r1", "r2", "r3")))
@@ -83,7 +84,7 @@ class RoomAccessTest {
         change("staff-001", "r1", start).andExpect(status().isOk());
         change("staff-001", "r1", start.replace("start", "end").replace("CLEANING", "READY"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
-        String token = sessions.issue(new StaffIdentity("staff-001", "fern")).token();
+        String token = sessions.issue(new StaffIdentity("staff-001", "staff-01")).token();
         http.perform(get("/rooms/r1").header("Authorization", "Bearer " + token))
                 .andExpect(jsonPath("$.status").value("CLEANING")).andExpect(jsonPath("$.version").value(1));
     }

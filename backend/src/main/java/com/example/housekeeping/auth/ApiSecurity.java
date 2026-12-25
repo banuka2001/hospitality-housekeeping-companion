@@ -8,8 +8,10 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -29,6 +31,17 @@ class ApiSecurity {
     @Bean
     Clock clock() {
         return Clock.systemUTC();
+    }
+
+    // The H2 servlet uses frames and its own database login, outside the bearer API.
+    @Bean
+    @Order(1)
+    SecurityFilterChain h2ConsoleSecurity(HttpSecurity http) throws Exception {
+        return http.securityMatcher(PathRequest.toH2Console())
+                .authorizeHttpRequests(rules -> rules.anyRequest().permitAll())
+                .csrf(AbstractHttpConfigurer::disable)
+                .headers(headers -> headers.frameOptions(frames -> frames.sameOrigin()))
+                .build();
     }
 
     @Bean

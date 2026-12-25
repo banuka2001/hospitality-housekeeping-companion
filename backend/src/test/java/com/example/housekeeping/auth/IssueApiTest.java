@@ -18,7 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:authtest")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:authtest",
+        "demo.directory=target/test-markers/${random.uuid}"})
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Transactional
 class IssueApiTest {
@@ -28,7 +29,7 @@ class IssueApiTest {
 
     private MockMultipartHttpServletRequestBuilder request(String room, String id, String notes, String category) {
         var request = multipart("/issues");
-        request.header("Authorization", "Bearer " + sessions.issue(new StaffIdentity("staff-001", "fern")).token())
+        request.header("Authorization", "Bearer " + sessions.issue(new StaffIdentity("staff-001", "staff-01")).token())
                 .param("roomId", room).param("expectedVersion", "0").param("actionId", id)
                 .param("category", category).param("notes", notes);
         return request;
@@ -64,7 +65,7 @@ class IssueApiTest {
 
     @Test
     void reportsCheckVersionAndShareActionIdsWithStatusUpdates() throws Exception {
-        var bearer = "Bearer " + sessions.issue(new StaffIdentity("staff-001", "fern")).token();
+        var bearer = "Bearer " + sessions.issue(new StaffIdentity("staff-001", "staff-01")).token();
         http.perform(request("r1", "report", "Lamp", "ELECTRICAL")).andExpect(status().isOk());
         for (String id : new String[] { "report", "start" }) {
             http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/rooms/r1/status")

@@ -1,6 +1,10 @@
 /docs/
 AGENTS.md
-submission/
+submission_draft/
+/submission/Demonstration Video.mp4
+/submission/*.docx
+/.idea/
+/backend/.idea/
 
 # Local configuration and credentials
 /.aws/
